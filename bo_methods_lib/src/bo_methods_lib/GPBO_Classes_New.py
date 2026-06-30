@@ -12,15 +12,6 @@ import scipy.optimize as optimize
 import scipy.spatial.distance as distance
 import os
 import time
-import Tasmanian
-from sklearn.gaussian_process import GaussianProcessRegressor
-from sklearn.gaussian_process.kernels import (
-    RBF,
-    Matern,
-    WhiteKernel,
-    ConstantKernel,
-    DotProduct,
-)
 from sklearn.preprocessing import StandardScaler, PowerTransformer, RobustScaler
 from scipy.stats import qmc
 import pandas as pd
@@ -36,7 +27,6 @@ import gpflow
 import tensorflow_probability as tfp
 from tensorflow_probability import bijectors as tfb
 import tensorflow as tf
-from sklearn.utils.validation import check_is_fitted
 
 
 class Method_name_enum(Enum):
@@ -4296,6 +4286,8 @@ class Expected_Improvement:
         depth: int
             The depth of the sparse grid
         """
+        import Tasmanian  # lazy: only needed for sparse-grid acquisition (optional 'sparsegrid' extra)
+
         depth = 0
         num_points = 0
         # Compute the maximum depth based on the budget
@@ -4909,6 +4901,8 @@ class Expected_Improvement:
         ------
         A figure shows a 2D sparse grid if verbose = True
         """
+        import Tasmanian  # lazy: only needed for sparse-grid acquisition (optional 'sparsegrid' extra)
+
         # Get grid points and weights
         grid_p = Tasmanian.makeGlobalGrid(dim, output, depth, "qphyperbolic", rule)
         points_p = grid_p.getPoints()

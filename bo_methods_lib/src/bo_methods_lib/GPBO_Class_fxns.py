@@ -5,7 +5,10 @@ import math
 
 # import bo_methods_lib
 from .GPBO_Classes_New import Simulator
-from pyomo.environ import *
+
+# NOTE: pyomo is imported lazily inside the Müller case study solve method
+# (__solve_pyomo_Muller_min) so the rest of the case studies / the package import
+# without pyomo installed. Pyomo + an `ipopt` solver are only needed for CS2/CS3.
 
 
 def get_cs_class_from_val(cs_num):
@@ -372,6 +375,17 @@ class CSMuller:
         model.obj(): float
             The minimum value of the Muller potential for the given sub problem defined by param_name_str
         """
+        # Lazy pyomo import (only CS2/CS3 Müller need it; requires an ipopt solver on PATH)
+        import pyomo.environ as pe
+        ConcreteModel = pe.ConcreteModel
+        Var = pe.Var
+        Param = pe.Param
+        Set = pe.Set
+        Objective = pe.Objective
+        minimize = pe.minimize
+        exp = pe.exp
+        SolverFactory = pe.SolverFactory
+
         # Create Model
         model = ConcreteModel()
 
