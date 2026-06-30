@@ -8,7 +8,9 @@ lessons learned, committed alongside the code. Updated as work proceeds.
 Branch: `refactor_into_package` (this repo stays the full-history archive; the finished
 package will be copied into a fresh clean-slate repo).
 
-> **Current status:** Phases 0 & 1 DONE and committed. **Next: Phase 2 (GP backend).**
+> **Current status:** Phases 0, 1 DONE. Phase 2 in progress: 2a (compile=False) & 2b
+> (lazy Tasmanian/pyomo) committed; 2c (GP backend abstraction) code complete, under
+> regression verification; 2d (bug fixes) pending.
 > This file is the authoritative, committed plan-of-record — read it first after any context
 > compaction. (`~/.claude/plans/magical-shimmying-zebra.md` is an uncommitted, possibly stale mirror.)
 

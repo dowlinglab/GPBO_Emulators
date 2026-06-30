@@ -23,10 +23,10 @@ from itertools import combinations
 import copy
 import scipy
 import matplotlib.pyplot as plt
-import gpflow
-import tensorflow_probability as tfp
-from tensorflow_probability import bijectors as tfb
-import tensorflow as tf
+
+# GP library backend (gpflow/TensorFlow are imported lazily by the backend, only when a
+# GP_Emulator is actually constructed — see gp_backend/).
+from .gp_backend import get_backend
 
 
 class Method_name_enum(Enum):
@@ -1615,6 +1615,11 @@ class GP_Emulator:
         self.__feature_val_data = None  # Added using child class
         self.__feature_cand_data = None  # Added using child class
 
+        # Resolve the GP library backend (gpflow by default). Selecting it here keeps the
+        # heavy gpflow/TF import lazy: it only happens when a GP_Emulator is constructed.
+        # Override by setting the `gp_package` class/instance attribute before construction.
+        self._backend = get_backend(getattr(self, "gp_package", "gpflow"))
+
         self.rng_rand = np.random.default_rng()
         if self.seed != None:
             self.rng_set = np.random.default_rng(self.seed)
@@ -1674,10 +1679,7 @@ class GP_Emulator:
         if isinstance(initial_value, np.ndarray):
             assert len(initial_value.shape) <= 1, "initial_value must be a scalar or 1D array"
         assert low < high, "low must be less than high"
-        sigmoid = tfb.Sigmoid(
-            low=tf.cast(low, dtype=tf.float64), high=tf.cast(high, dtype=tf.float64)
-        )
-        return gpflow.Parameter(initial_value, transform=sigmoid, dtype=tf.float64)
+        return self._backend.make_bounded_parameter(low, high, initial_value)
 
     def __set_lenscl_guess(self, lb, ub):
         """
@@ -1869,9 +1871,8 @@ class GP_Emulator:
         white_var: float
             The initial white noise variance for the GP model
         """
-        tf.compat.v1.get_default_graph()
+        self._backend.configure()
         rng = self.rng_set
-        gpflow.config.set_default_float(np.float64)
 
         # Set bounds for hyperparameters
         lenscl_bnds = [0.00001, 1000.0]
@@ -1979,30 +1980,18 @@ class GP_Emulator:
         data = self.set_gp_model_data()
         lenscls, tau, white_var = self.__init_hyper_parameters(retrain_count)
 
-        if self.kernel.value == 3:
-            gpKernel = gpflow.kernels.SquaredExponential(
-                variance=tau, lengthscales=lenscls
-            )
-        elif self.kernel.value == 2:
-            gpKernel = gpflow.kernels.Matern32(variance=tau, lengthscales=lenscls)
-        else:
-            gpKernel = gpflow.kernels.Matern52(variance=tau, lengthscales=lenscls)
-        # Add White kernel
-        gpKernel = gpKernel + gpflow.kernels.White(variance=white_var)
-
-        # Build GP model
-        gp_model = gpflow.models.GPR(data, kernel=gpKernel, noise_variance=10**-5)
-        # condition_number = np.linalg.cond(model.kernel(X_Train))
-        # Select whether the likelihood variance is trained
-        gpflow.utilities.set_trainable(gp_model.likelihood.variance, False)
-        if isinstance(self.lenscl, np.ndarray) or isinstance(self.lenscl, (float, int)):
-            gpflow.utilities.set_trainable(
-                gp_model.kernel.kernels[0].lengthscales, False
-            )
-        if self.outputscl is not None:
-            gpflow.utilities.set_trainable(gp_model.kernel.kernels[0].variance, False)
-
-        # print(gpflow.utilities.print_summary(gp_model))
+        fix_lengthscale = isinstance(self.lenscl, (np.ndarray, float, int))
+        fix_outputscale = self.outputscl is not None
+        gp_model = self._backend.build_model(
+            data,
+            self.kernel.value,
+            lenscls,
+            tau,
+            white_var,
+            fix_lengthscale,
+            fix_outputscale,
+            noise_variance=10**-5,
+        )
 
         return gp_model
 
@@ -2042,30 +2031,13 @@ class GP_Emulator:
             for i in range(self.retrain_GP):
                 # Create and fit the model
                 gp_model = self.set_gp_model(i)
-                # Build optimizer
-                optimizer = gpflow.optimizers.Scipy()
-                # Fit GP to training data.
-                # compile=False (eager) is REQUIRED for reliability + determinism: the default
-                # compile=True traces a tf.function whose gradient intermittently raises
-                # "InvalidArgumentError: Expected tensor of type double but got type float" under
-                # CPU contention (training data + params are already float64, so this is a TF
-                # graph/threading issue, not a data-dtype bug). compile=False never crashes and is
-                # bit-for-bit reproducible; it also produces different (deterministic) optima than
-                # compile=True because tiny gradient differences steer L-BFGS-B in the non-convex
-                # GP marginal likelihood. The golden regression baseline is captured with this
-                # setting. See refactor_notes.md (Phase 0 lesson 1 / Phase 2a).
-                aux = optimizer.minimize(
-                    gp_model.training_loss,
-                    gp_model.trainable_variables,
-                    options={"maxiter": 10**9},
-                    method="L-BFGS-B",
-                    compile=False,
-                )
-                training_loss = gp_model.training_loss().numpy()
+                # Train hyperparameters via the GP backend. compile=False (eager) is used for
+                # reliability + determinism — see GpflowBackend.train / refactor_notes Phase 2a.
+                success, training_loss = self._backend.train(gp_model)
                 if i == 0:
                     first_model = gp_model
                     first_loss = training_loss
-                if aux.success:
+                if success:
                     # Check if this model has the best minimum training loss
                     if training_loss < best_minimum_loss:
                         best_minimum_loss = training_loss
@@ -2076,18 +2048,13 @@ class GP_Emulator:
                 best_model = first_model
                 best_minimum_loss = first_loss
 
-        # Pull out kernel parameters after GP training
-        outputscl_final = float(best_model.kernel.kernels[0].variance.numpy())
-        lenscl_final = best_model.kernel.kernels[0].lengthscales.numpy()
-        noise_final = float(best_model.kernel.kernels[1].variance.numpy())
-
-        # Put hyperparameters in a list
-        trained_hyperparams = [lenscl_final, noise_final, outputscl_final]
+        # Pull out kernel parameters after GP training: [lengthscale, noise, outputscale]
+        trained_hyperparams = self._backend.get_hyperparameters(best_model)
 
         # Assign self parameters
         self.trained_hyperparams = trained_hyperparams
         self.fit_gp_model = best_model
-        self.posterior = self.fit_gp_model.posterior()
+        self.posterior = self._backend.make_posterior(self.fit_gp_model)
 
         # gpflow.utilities.print_summary(best_model)
 
@@ -2119,25 +2086,12 @@ class GP_Emulator:
         else:
             eval_points = data
 
-        eval_points_tf = tf.convert_to_tensor(eval_points)
-
-        # with tf.GradientTape(persistent=True) as tape:
-        #     # By default, only Variables are watched. For gradients with respect to tensors,
-        #     # we need to explicitly watch them:
-        #     tape.watch(eval_points_tf)
-        #     # Evaluate GP given parameter set theta and state point value
-        #     gp_mean_scl, gp_covar_scl = self.posterior.predict_f(
-        #         eval_points_tf, full_cov=True
-        #     )
-        # Evaluate GP given parameter set theta and state point value
-        gp_mean_scl, gp_covar_scl = self.posterior.predict_f(
-                eval_points_tf, full_cov=True
-            )
-        # grad_mean_scl = tape.gradient(gp_mean_scl, eval_points_tf).numpy()
-
-        # Remove dimensions of 1
-        gp_mean_scl = gp_mean_scl.numpy()
-        gp_covar_scl = np.squeeze(gp_covar_scl.numpy(), axis=0)
+        # Evaluate GP given parameter set theta and state point value (mean + full covariance).
+        # The backend handles tensor conversion and returns numpy arrays with the leading
+        # singleton covariance dimension already squeezed out.
+        gp_mean_scl, gp_covar_scl = self._backend.predict_f(
+            self.posterior, eval_points, full_cov=True
+        )
 
         # Unscale gp_mean and gp_covariance
         if self.normalize == True:
