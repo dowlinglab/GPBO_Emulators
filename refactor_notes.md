@@ -1,0 +1,134 @@
+# Refactor Notes — GPBO_Emulators → pip-installable package
+
+Human-readable companion to the work of converting this research code (Carlozo, Wang &
+Dowling, *"Bayesian Optimization Methods for Nonlinear Model Calibration"*, Ind. Eng. Chem.
+Res. 2025) into a clean, tested, installable library. Tracks the plan, decisions, and
+lessons learned, committed alongside the code. Updated as work proceeds.
+
+Branch: `refactor_into_package` (this repo stays the full-history archive; the finished
+package will be copied into a fresh clean-slate repo).
+
+---
+
+## Goals & key decisions
+
+- **Pip-installable package** with proper `src/` layout, single `pyproject.toml`, real public API.
+- **Abstract the GP backend** so gpflow is swappable (not just unpinned).
+- **Decouple analysis/plotting from signac** (`analyze_data.py`, `GPBO_Classes_plotters.py`
+  currently take `signac.job.Job`).
+- **All 11 case studies** become runnable, signac-free examples.
+- **PyTest** unit + regression tests; regression anchored on the golden baseline below.
+- **New repo = clean slate** (single fresh commit, no result history).
+
+## Phased plan
+
+| Phase | Scope | Status |
+|------|-------|--------|
+| 0 | Stand up `gpbo-dev` env; capture golden regression baseline | **DONE** |
+| 1 | Packaging skeleton (`src/` layout, single `pyproject.toml`, real `__init__.py`, drop cruft) | next |
+| 2 | Modernize + abstract GP backend (gpflow behind an interface; adopt `compile=False`) | |
+| 3 | Decouple analysis/plotting from signac | |
+| 4 | Examples: all 11 case studies, signac-free | |
+| 5 | Tests: restore unit tests + regression vs. golden baseline | |
+| 6 | Docs & repo hygiene | |
+| 7 | Copy into fresh clean-slate repo | |
+
+Full plan detail: `~/.claude/plans/magical-shimmying-zebra.md` (not committed).
+
+---
+
+## Architecture facts (verified)
+
+- **Core algorithm is signac-clean.** `GPBO_Classes_New.py` and `GPBO_Class_fxns.py` have no
+  signac/CRC imports. `GPBO_Driver.run_bo_restarts(job=None)` runs fully without signac and
+  returns results in memory — this is the entry point for examples and tests.
+- **Analysis layer is signac-coupled.** `analyze_data.py` (`import signac`) and
+  `GPBO_Classes_plotters.py` take `signac.job.Job`/`Project` throughout → Phase 3 work.
+- **GP backend = gpflow, hardcoded.** No real backend switch despite a dormant `gp_package`
+  statepoint key. gpflow calls concentrated in `GPBO_Classes_New.py` ~1671–2092, 6412.
+- **Dependency split:** `Tasmanian` is core (sparse-grid EI); `pyomo` is Müller-only (CS2/CS3,
+  needs `ipopt`); `pygad` is derivative-free-analysis only; `torch*` is unused by code.
+- **All `make_*.py` need a populated signac `workspace/`** (multi-GB, on Google Drive) → they
+  cannot become examples; examples are authored fresh from the library.
+- **Deleted test suite** (12 files, ~109 tests) recoverable at git `6ae4743^:bo_methods_lib/tests/`.
+
+---
+
+## Phase 0 — environment & golden baseline (DONE)
+
+### Working environment: `gpbo-dev` (macOS arm64, Python 3.10)
+README pins `gpflow==2.9.1` but **not** TensorFlow; a naive install pulls TF 2.16 / Keras 3 /
+TFP 0.25, which fails to import. The working stack:
+
+| pkg | version | note |
+|-----|---------|------|
+| gpflow | 2.9.1 | as README |
+| tensorflow-macos / tensorflow-probability / keras | 2.15.0 / 0.23.0 / 2.15.0 | TF 2.15 = last Keras-2 line |
+| numpy | 1.26.4 | `<2` for TF 2.15 |
+| Tasmanian | 8.2 | built from source (no arm64 wheel) |
+| ipopt | 3.14 | conda-forge; needed by Müller (CS2/CS3) |
+| setuptools | <81 | gpflow uses `pkg_resources` |
+| scipy 1.15.3, pandas 2.3.3, scikit-learn 1.7.2, matplotlib 3.10.9, pyomo 6.10.1, pygad 3.7 | | |
+
+Reproduce steps + lock: `bo_methods_lib/devtools/conda-envs/gpbo-dev-SETUP.md`,
+`gpbo-dev-pip-freeze.txt`.
+
+### Golden regression baseline
+- **76/77 configs** (11 case studies × 7 methods) captured signac-free, fixed config
+  (iters=3, retrain_GP=3, reoptimize_obj=3, seeds=1). Reduced knobs for speed — fidelity
+  doesn't matter for a regression anchor, **determinism + coverage** do.
+- Artifacts: `bo_methods_lib/devtools/baselines/full/cs<CS>_m<M>.json` (full per-iteration
+  trajectories) + `BASELINE.md` (manifest/table) + `summary.json`. High-fidelity (25/25)
+  partial archived in `full_hifi_partial/`.
+- Determinism rechecks (CS1, CS2 Müller, CS11) all **bit-for-bit identical**.
+
+---
+
+## Lessons learned (Phase 0)
+
+1. **gpflow Scipy optimizer: use `compile=False`.** The default (`compile=True`) intermittently
+   raises `InvalidArgumentError: Expected tensor of type double but got type float` from inside
+   the tf.function gradient (call at `GPBO_Classes_New.py:2058`). Forcing `compile=False`
+   eliminates the error AND makes training bit-for-bit deterministic (4/4 + rechecks). ~3-4×
+   slower (eager). **Phase 2 should bake this in** (or properly fix the float64 path).
+   The baseline used a runtime monkeypatch; no repo edit yet.
+
+2. **`bo_iter_tot == 1` crashes** with `IndexError` at `GPBO_Classes_New.py:6804`
+   (result lists only populated when ≥2 iterations run). Use ≥2; candidate fix in refactor.
+
+3. **CS12 (Yield-Loss) + method 6 (Monte Carlo) deterministically crashes** in acquisition
+   optimization: `AttributeError: 'NoneType' object has no attribute 'acq'` at
+   `GPBO_Classes_New.py:5797` (`__min_obj_class` never set — likely NaN/inf MC-EI on the
+   large-magnitude objective). Real bug, distinct from the dtype flakiness. Baseline records
+   it as a known failure (76/77).
+
+4. **Tasmanian on arm64 macOS:** no wheel, not on conda-forge; build from source with
+   `cmake<4` (CMake 4 drops policies it needs) + `--no-build-isolation`. The wheel hardcodes
+   `~/.local/lib` paths in `TasmanianConfig.py`, so symlink the env's dylibs there.
+
+5. **Müller (CS2/CS3) needs `ipopt`** (pyomo `SolverFactory("ipopt")`, `GPBO_Class_fxns.py:452`).
+
+6. **Efficiency:** method 4 (log-independence emulator) is consistently the slowest on
+   high-dimensional case studies (CS10, 5 params, ~33 min even at reduced knobs). Worth a look
+   during backend work.
+
+7. **Long unattended runs:** harness-tracked background tasks get reaped at conversation-turn
+   boundaries; a **detached `nohup … & disown`** process (wrapped in `caffeinate -i`) is the
+   reliable pattern. Capture scripts write per-config files incrementally + support
+   `--skip-existing` so a killed run resumes instead of restarting.
+
+8. **Env access:** the shell `conda` function is sandbox-blocked; call conda/python by absolute
+   path (`/Users/adowling/opt/anaconda3/...`); shell state doesn't persist between commands.
+
+---
+
+## How to re-run / verify the baseline
+
+```bash
+# from repo root, with gpbo-dev env
+PATH="$CONDA_PREFIX/bin:$PATH" python bo_methods_lib/devtools/capture_baseline_full.py \
+    --cs 1,2,3,10,11,12,13,14,15,16,17 --methods 1,2,3,4,5,6,7 \
+    --iters 3 --retrain 3 --reopt 3 --patch nocompile --retries 3 --skip-existing \
+    --out-dir bo_methods_lib/devtools/baselines/full
+```
+Re-running must reproduce the committed `best obj` values in `BASELINE.md` (exact match).
