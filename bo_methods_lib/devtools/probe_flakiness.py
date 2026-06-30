@@ -13,7 +13,7 @@ Usage:
   python probe_flakiness.py --cs 1 --meth 1 --iters 3 --trials 6 --patch none
 """
 import sys, json, time, argparse, traceback
-sys.path.insert(0, "/Users/adowling/DowlingLab/GPBO_Emulators")
+# bo_methods_lib is pip-installed (src layout)
 import warnings; warnings.simplefilter("ignore")
 import numpy as np
 
@@ -36,11 +36,11 @@ def apply_patch(kind):
 
 
 def run_once(cs_val, meth_val, iters, runs):
-    from bo_methods_lib.bo_methods_lib.GPBO_Classes_New import (
+    from bo_methods_lib.GPBO_Classes_New import (
         Method_name_enum, Ep_enum, Kernel_enum, Gen_meth_enum,
         GPBO_Methods, Exploration_Bias, CaseStudyParameters, GPBO_Driver,
     )
-    from bo_methods_lib.bo_methods_lib.GPBO_Class_fxns import (
+    from bo_methods_lib.GPBO_Class_fxns import (
         simulator_helper_test_fxns, get_cs_class_from_val,
     )
     X_VALS = {

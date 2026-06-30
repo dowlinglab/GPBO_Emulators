@@ -22,8 +22,7 @@ Usage:
       --patch nocompile --retries 3 --out-dir bo_methods_lib/devtools/baselines/full
 """
 import sys, os, json, time, argparse, traceback
-sys.path.insert(0, "/Users/adowling/DowlingLab/GPBO_Emulators")
-import warnings; warnings.simplefilter("ignore")
+import warnings; warnings.simplefilter("ignore")  # bo_methods_lib is pip-installed (src layout)
 import numpy as np
 
 ALL_CS = [1, 2, 3, 10, 11, 12, 13, 14, 15, 16, 17]
@@ -53,11 +52,11 @@ def apply_patch(kind):
 
 
 def build_and_run(cs_val, meth_val, iters, runs, retrain_gp=25, reopt_obj=25):
-    from bo_methods_lib.bo_methods_lib.GPBO_Classes_New import (
+    from bo_methods_lib.GPBO_Classes_New import (
         Method_name_enum, Ep_enum, Kernel_enum, Gen_meth_enum,
         GPBO_Methods, Exploration_Bias, CaseStudyParameters, GPBO_Driver,
     )
-    from bo_methods_lib.bo_methods_lib.GPBO_Class_fxns import (
+    from bo_methods_lib.GPBO_Class_fxns import (
         simulator_helper_test_fxns, get_cs_class_from_val,
     )
     method = GPBO_Methods(Method_name_enum(meth_val))

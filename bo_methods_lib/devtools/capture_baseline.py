@@ -14,16 +14,16 @@ Usage:
 Output: JSON to --out (default /tmp/gpbo_baseline/baseline.json), written incrementally.
 """
 import sys, os, json, time, traceback, argparse
-sys.path.insert(0, "/Users/adowling/DowlingLab/GPBO_Emulators")
+# bo_methods_lib is pip-installed (src layout)
 import warnings
 warnings.simplefilter("ignore")
 
 import numpy as np
-from bo_methods_lib.bo_methods_lib.GPBO_Classes_New import (
+from bo_methods_lib.GPBO_Classes_New import (
     Method_name_enum, Ep_enum, Kernel_enum, Gen_meth_enum,
     GPBO_Methods, Exploration_Bias, CaseStudyParameters, GPBO_Driver,
 )
-from bo_methods_lib.bo_methods_lib.GPBO_Class_fxns import (
+from bo_methods_lib.GPBO_Class_fxns import (
     simulator_helper_test_fxns, get_cs_class_from_val,
 )
 
