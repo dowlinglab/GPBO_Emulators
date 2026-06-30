@@ -8,6 +8,10 @@ lessons learned, committed alongside the code. Updated as work proceeds.
 Branch: `refactor_into_package` (this repo stays the full-history archive; the finished
 package will be copied into a fresh clean-slate repo).
 
+> **Current status:** Phases 0 & 1 DONE and committed. **Next: Phase 2 (GP backend).**
+> This file is the authoritative, committed plan-of-record — read it first after any context
+> compaction. (`~/.claude/plans/magical-shimmying-zebra.md` is an uncommitted, possibly stale mirror.)
+
 ---
 
 ## Goals & key decisions
@@ -33,7 +37,50 @@ package will be copied into a fresh clean-slate repo).
 | 6 | Docs & repo hygiene | |
 | 7 | Copy into fresh clean-slate repo | |
 
-Full plan detail: `~/.claude/plans/magical-shimmying-zebra.md` (not committed).
+### Plan detail (per phase)
+
+Phases 0–1 are written up in their own sections below. Remaining phases:
+
+- **Phase 2 — Modernize + abstract the GP backend** (highest risk; protected by the golden baseline)
+  1. Adopt `compile=False` directly in `train_gp` (`GPBO_Classes_New.py:2058`), removing the need
+     for the capture-script monkeypatch; re-verify baseline values still match.
+  2. Make the heavy imports lazy so `import bo_methods_lib` works without gpflow/Tasmanian/pyomo
+     (move module-top `import gpflow/tensorflow/Tasmanian` and `from pyomo.environ import *` into
+     the functions/classes that use them).
+  3. Define a `GPBackend` interface (build kernel, build/train GPR, predict mean+var, Cholesky path,
+     trainable flags, bounded/sigmoid params) capturing what the algorithm needs from gpflow today
+     (calls concentrated at `GPBO_Classes_New.py` ~1671–2092, 6412).
+  4. Extract the gpflow implementation behind that interface; wire the dormant `gp_package` knob to
+     select it. Re-run the full baseline; values must match (exact, deterministic).
+  - A *second* backend (gpytorch/sklearn) is out of scope — the interface just makes it possible later.
+
+- **Phase 3 — Decouple analysis/plotting from signac**
+  - `analyze_data.py` / `GPBO_Classes_plotters.py` take `signac.job.Job`/`Project` today. Introduce a
+    thin results-loading layer that accepts a list of `BO_Results` (or a dir of saved `.gz` + a
+    statepoint dict) instead of a job. Make `pygad` a lazy import. Goal: `import bo_methods_lib.analysis`
+    / `.plotting` works with **no signac installed**; then add them to the package `__init__` API.
+
+- **Phase 4 — Examples (all 11 case studies, signac-free)**
+  - One `examples/run_<case_study>.py` per study using the verified path: `simulator_helper_test_fxns`
+    → `gen_exp_data`/`gen_sim_data` → `GPBO_Methods`+`Exploration_Bias`+`CaseStudyParameters` →
+    `GPBO_Driver(...).run_bo_restarts(job=None)`. Small budgets/fixed seeds. Müller examples (CS2/CS3)
+    need the `muller` extra + ipopt. Add `examples/README.md` mapping scripts → paper case studies.
+
+- **Phase 5 — Tests (PyTest: unit + regression)**
+  - Unit: restore the deleted suite from git `6ae4743^:bo_methods_lib/tests/` into `tests/unit/`, fix
+    import/constructor drift, adapt to the backend abstraction.
+  - Regression: assert a few `run_bo_restarts` configs reproduce the committed golden values in
+    `devtools/baselines/full/` (exact match; deterministic via `compile=False`). Record CS12 m6 as a
+    known-failing/xfail case. Add `[tool.pytest.ini_options]` + coverage; fix `.github/workflows/CI.yml`
+    (dead `GPBO_Classes_ci` branch trigger, wrong test path).
+
+- **Phase 6 — Docs & repo hygiene**
+  - Expand package `README.md` (install, quickstart, public-API overview); add `LICENSE` (MIT); note
+    that the signac/CRC reproduction workflow + raw results live in the archived repo / Google Drive.
+
+- **Phase 7 — Fresh clean-slate repo**
+  - Copy the `bo_methods_lib/` subtree (src, examples, tests, pyproject, README, LICENSE, .github)
+    into a new dir, `git init`, single initial commit. No history, no `workspace/`, no result blobs.
 
 ---
 
