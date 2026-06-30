@@ -1,0 +1,9 @@
+{
+  "cs_val": 12,
+  "method_val": 6,
+  "ok": false,
+  "attempts": 3,
+  "error": "AttributeError(\"'NoneType' object has no attribute 'acq'\")",
+  "traceback": "Traceback (most recent call last):\n  File \"/Users/adowling/DowlingLab/GPBO_Emulators/bo_methods_lib/devtools/capture_baseline_full.py\", line 103, in run_with_retries\n    rec = build_and_run(cs_val, meth_val, iters, runs, retrain_gp, reopt_obj)\n  File \"/Users/adowling/DowlingLab/GPBO_Emulators/bo_methods_lib/devtools/capture_baseline_full.py\", line 77, in build_and_run\n    res, _ = drv.run_bo_restarts(job=None)\n  File \"/Users/adowling/DowlingLab/GPBO_Emulators/bo_methods_lib/bo_methods_lib/GPBO_Classes_New.py\", line 6786, in run_bo_restarts\n    bo_results_res, bo_results_GPs = self.__run_bo_workflow(i, job)\n  File \"/Users/adowling/DowlingLab/GPBO_Emulators/bo_methods_lib/bo_methods_lib/GPBO_Classes_New.py\", line 6688, in __run_bo_workflow\n    self.__run_bo_to_term(run_num, job)\n  File \"/Users/adowling/DowlingLab/GPBO_Emulators/bo_methods_lib/bo_methods_lib/GPBO_Classes_New.py\", line 6484, in __run_bo_to_term\n    iter_df, iter_max_ei_terms, gp_emulator_class = self.__run_bo_iter(\n  File \"/Users/adowling/DowlingLab/GPBO_Emulators/bo_methods_lib/bo_methods_lib/GPBO_Classes_New.py\", line 6274, in __run_bo_iter\n    opt_acq, acq_theta_data = self.__opt_with_scipy(\"neg_ei\", get_y = True, w_noise = self.cs_params.w_noise)\n  File \"/Users/adowling/DowlingLab/GPBO_Emulators/bo_methods_lib/bo_methods_lib/GPBO_Classes_New.py\", line 5797, in __opt_with_scipy\n    best_val = self.__min_obj_class.acq\nAttributeError: 'NoneType' object has no attribute 'acq'\n",
+  "wall_sec": 7.8
+}
