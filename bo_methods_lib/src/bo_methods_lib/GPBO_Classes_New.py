@@ -2054,12 +2054,22 @@ class GP_Emulator:
                 gp_model = self.set_gp_model(i)
                 # Build optimizer
                 optimizer = gpflow.optimizers.Scipy()
-                # Fit GP to training data
+                # Fit GP to training data.
+                # compile=False (eager) is REQUIRED for reliability + determinism: the default
+                # compile=True traces a tf.function whose gradient intermittently raises
+                # "InvalidArgumentError: Expected tensor of type double but got type float" under
+                # CPU contention (training data + params are already float64, so this is a TF
+                # graph/threading issue, not a data-dtype bug). compile=False never crashes and is
+                # bit-for-bit reproducible; it also produces different (deterministic) optima than
+                # compile=True because tiny gradient differences steer L-BFGS-B in the non-convex
+                # GP marginal likelihood. The golden regression baseline is captured with this
+                # setting. See refactor_notes.md (Phase 0 lesson 1 / Phase 2a).
                 aux = optimizer.minimize(
                     gp_model.training_loss,
                     gp_model.trainable_variables,
                     options={"maxiter": 10**9},
                     method="L-BFGS-B",
+                    compile=False,
                 )
                 training_loss = gp_model.training_loss().numpy()
                 if i == 0:
