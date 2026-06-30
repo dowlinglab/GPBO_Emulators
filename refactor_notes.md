@@ -25,8 +25,8 @@ package will be copied into a fresh clean-slate repo).
 | Phase | Scope | Status |
 |------|-------|--------|
 | 0 | Stand up `gpbo-dev` env; capture golden regression baseline | **DONE** |
-| 1 | Packaging skeleton (`src/` layout, single `pyproject.toml`, real `__init__.py`, drop cruft) | next |
-| 2 | Modernize + abstract GP backend (gpflow behind an interface; adopt `compile=False`) | |
+| 1 | Packaging skeleton (`src/` layout, single `pyproject.toml`, real `__init__.py`, drop cruft) | **DONE** |
+| 2 | Modernize + abstract GP backend (gpflow behind an interface; adopt `compile=False`) | next |
 | 3 | Decouple analysis/plotting from signac | |
 | 4 | Examples: all 11 case studies, signac-free | |
 | 5 | Tests: restore unit tests + regression vs. golden baseline | |
@@ -121,6 +121,35 @@ Reproduce steps + lock: `bo_methods_lib/devtools/conda-envs/gpbo-dev-SETUP.md`,
    path (`/Users/adowling/opt/anaconda3/...`); shell state doesn't persist between commands.
 
 ---
+
+## Phase 1 — packaging skeleton (DONE)
+
+New layout (the `bo_methods_lib/` directory is the future package-repo root):
+```
+bo_methods_lib/
+├── pyproject.toml          # single source of truth: deps + extras + versioningit
+├── README.md               # minimal (expanded in Phase 6)
+├── src/bo_methods_lib/      # the import package (was bo_methods_lib/bo_methods_lib/)
+│   ├── __init__.py          # real public API (19 names), core only
+│   ├── GPBO_Classes_New.py, GPBO_Class_fxns.py, analyze_data.py, GPBO_Classes_plotters.py
+└── devtools/                # baselines, capture scripts, conda-envs
+```
+- Removed: inner stale `Toy_Problem`/`molecool` pyproject, root `setup.py`/`setup.cfg`, root `bo_methods_lib.egg-info/`.
+- `pyproject.toml` extras: `gpflow` (pinned TF 2.15 stack), `sparsegrid` (Tasmanian),
+  `muller` (Pyomo), `analysis` (signac+pygad), `dev` (pytest). Core deps = numpy/scipy/pandas/sklearn/matplotlib.
+- `__init__.py` exports the core algorithm API only; `analyze_data`/`GPBO_Classes_plotters`
+  are NOT imported (signac-coupled — Phase 3). So `import bo_methods_lib` works without signac.
+- Install (deps already in `gpbo-dev`): `pip install -e ./bo_methods_lib --no-deps`.
+- **Verified:** import works from outside the repo; CS1 m1 regression reproduces the golden
+  value `0.3664014051` bit-for-bit → restructure preserved behavior.
+
+Caveats / follow-ups:
+- Importing the full algorithm still needs `[gpflow,sparsegrid]` (+`[muller]`) because
+  `GPBO_Classes_New` imports gpflow/Tasmanian and `GPBO_Class_fxns` imports pyomo at module top.
+  Making the core importable standalone (lazy imports) is a Phase 2 goal.
+- The archive-only signac scripts (`init_*.py`, `project_*.py`, `make_*.py`) still import the old
+  `bo_methods_lib.bo_methods_lib.*` path; they are not part of the package and won't be copied to
+  the new repo, so they were left as-is.
 
 ## How to re-run / verify the baseline
 
