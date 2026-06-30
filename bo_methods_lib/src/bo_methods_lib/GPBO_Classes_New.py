@@ -4300,12 +4300,14 @@ class Expected_Improvement:
                 lu, d, perm = scipy.linalg.ldl(
                     np.real(covar), lower=True
                 )  # Use the lower part
-                sqrt_d = np.sqrt(np.diag(d))[:, np.newaxis]
+                # Clip tiny-negative diagonal entries (numerically non-PSD GP covariance) to 0
+                # before sqrt to avoid NaN samples; a no-op when the diagonal is non-negative.
+                # Without this, large-magnitude objectives (e.g. CS12 Yield-Loss) produce NaN
+                # Monte-Carlo EI, which made every acquisition restart fail. See refactor_notes.
+                sqrt_d = np.sqrt(np.clip(np.diag(d), 0, None))[:, np.newaxis]
                 random_vars = (
                     mean[:, np.newaxis] + lu[:, perm] @ (sqrt_d * random_vars_stand.T)
                 ).T
-                np.save("mean_mc.npy", mean)
-                np.save("covar_mc.npy", covar)
 
         return random_vars
 
@@ -4793,8 +4795,9 @@ class Expected_Improvement:
                 lu, d, perm = scipy.linalg.ldl(
                     np.real(self.gp_covar), lower=True
                 )  # Use the upper part
-                L = lu[:, perm] @ np.diag(np.sqrt(d))
-                np.save("covar_sg.npy", self.gp_covar)
+                # Clip tiny-negative entries (numerically non-PSD GP covariance) before sqrt to
+                # avoid NaN; a no-op when entries are already non-negative.
+                L = lu[:, perm] @ np.diag(np.sqrt(np.clip(d, 0, None)))
 
             transformed_points = L @ points_p.T
             gp_random_vars = self.gp_mean[:, np.newaxis] + np.sqrt(2) * (
@@ -4973,6 +4976,14 @@ class Expected_Improvement:
         # pilot_sample has one column per rv, one row per observation
         # alpha is the level of significance; 0.05 for 95% confidence interval
         quantiles = np.array([alpha * 0.5, 1.0 - alpha * 0.5])
+
+        # Guard against a scalar/0-d pilot_sample. __calc_ei_mc sets ei_temp = 0 (a scalar)
+        # in the degenerate case where every GP predictive variance is negative (numerically
+        # non-PSD covariance, e.g. CS12 Yield-Loss); np.mean(0, axis=0) would raise AxisError
+        # (a ValueError subclass) that was silently swallowed by the caller, leaving no valid
+        # acquisition candidate and crashing the BO iteration. atleast_1d makes the bootstrap
+        # return a degenerate [0, 0] CI instead. No-op for the normal (1-D array) case.
+        pilot_sample = np.atleast_1d(pilot_sample)
 
         # Determine mean of all original samples and its shape
         theta_orig = np.mean(pilot_sample, axis=0)
@@ -6758,9 +6769,16 @@ class GPBO_Driver:
                     # Only store in first list entry to avoid repeated data which stays the same for each iteration.
                     bo_results_GPs.heat_map_data_dict = heat_map_data_dict
 
-            #Save the results to the gpbo_res_simple and gpbo_res_GP lists
-            self.gpbo_res_simple[i] = bo_results_res
-            self.gpbo_res_GP[i] = bo_results_GPs
+            #Save the results to the gpbo_res_simple and gpbo_res_GP lists.
+            # The per-iteration loop in __run_bo_to_term normally appends an entry for this run,
+            # but when bo_iter_tot == 1 the loop terminates before that append runs, leaving the
+            # lists short. Append-or-assign handles both cases (fixes the bo_iter_tot==1 crash).
+            if i < len(self.gpbo_res_simple):
+                self.gpbo_res_simple[i] = bo_results_res
+                self.gpbo_res_GP[i] = bo_results_GPs
+            else:
+                self.gpbo_res_simple.append(bo_results_res)
+                self.gpbo_res_GP.append(bo_results_GPs)
 
             # #At each restart, resave gpbo_res_simple and gpbo_res_GP to the data file
             if job is not None:

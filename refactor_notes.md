@@ -200,6 +200,38 @@ Caveats / follow-ups:
   `bo_methods_lib.bo_methods_lib.*` path; they are not part of the package and won't be copied to
   the new repo, so they were left as-is.
 
+## Phase 2 — modernize + abstract GP backend; fix known bugs (DONE)
+
+- **2a (compile=False):** `train_gp` GP-hyperparameter optimization now uses gpflow
+  `Scipy.minimize(compile=False)`. Investigation showed the GP data + params are already
+  float64, so the intermittent "Expected double but got float" crash is a TF graph/threading
+  issue under load, not a data-dtype bug; compile=True is also numerically different and would
+  invalidate the baseline. compile=False is reliable + bit-for-bit deterministic.
+- **2b (lazy imports):** Tasmanian and pyomo imported lazily (inside the sparse-grid methods and
+  the Müller solve, respectively); removed dead sklearn imports.
+- **2c (GP backend abstraction):** new `src/bo_methods_lib/gp_backend/` package — `GPBackend` ABC
+  (`base.py`), `GpflowBackend` (`gpflow_backend.py`, all gpflow/TF calls moved verbatim), lazy
+  `get_backend()` registry (`__init__.py`). `GP_Emulator` delegates every gpflow op to
+  `self._backend` (selected via the `gp_package` attribute, default "gpflow"); orchestration
+  (scaling, retrain loop, hyperparameter init) stays in the algorithm so numerics are identical.
+  **`import bo_methods_lib` now imports zero heavy deps** — gpflow/TF load only when a GP model is
+  built. Verified: 10/10 configs (CS1 m1-7, CS2 m1, CS13 m1/m3) reproduce golden bit-for-bit.
+- **2d (bug fixes):**
+  - `bo_iter_tot == 1` IndexError: `run_bo_restarts` now append-or-assigns the result lists
+    (the per-iteration loop's append is skipped when the loop terminates immediately). Verified
+    CS1 m1 iters=1 runs.
+  - CS12 (Yield-Loss) + Monte Carlo crash: root cause was NOT the gpflow dtype issue. When every
+    GP predictive variance is negative (numerically non-PSD covariance), `__calc_ei_mc` sets
+    `ei_temp = 0` (scalar) and `__bootstrap` then did `np.mean(0, axis=0)` → `AxisError` (a
+    ValueError subclass) silently swallowed by `__opt_with_scipy`'s `except ValueError`, leaving
+    no acquisition candidate. Fixed with `np.atleast_1d` in `__bootstrap` (degenerate [0,0] CI).
+    Also hardened the two LDL sampling paths (MC + sparse grid) with `np.clip(..., 0, None)` before
+    `sqrt` (no-op unless entries are negative) and removed stray `np.save` debug dumps
+    (covar_mc/mean_mc/covar_sg .npy). CS12 m6 now runs; its baseline is (re)captured.
+
+A full 77-config baseline re-verification is run as the Phase 2 capstone (all working configs must
+still match golden; CS12 m6 is recaptured as a now-passing config).
+
 ## How to re-run / verify the baseline
 
 ```bash
