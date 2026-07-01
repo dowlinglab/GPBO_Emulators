@@ -27,6 +27,9 @@ from .GPBO_Classes_New import (
 )
 
 from .GPBO_Class_fxns import (
+    CalibrationProblem,
+    get_case_study,
+    make_case_study_simulator,
     simulator_helper_test_fxns,
     get_cs_class_from_val,
 )
@@ -52,6 +55,9 @@ __all__ = [
     "ExplorationBias",
     "BOResults",
     "GPBODriver",
+    "CalibrationProblem",
+    "get_case_study",
+    "make_case_study_simulator",
     "simulator_helper_test_fxns",
     "get_cs_class_from_val",
     "__version__",

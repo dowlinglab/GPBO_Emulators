@@ -2,6 +2,8 @@ import numpy as np
 from scipy.stats import qmc
 import pandas as pd
 import math
+from dataclasses import dataclass, field
+from typing import Callable, Optional
 
 # import bo_methods_lib
 from .GPBO_Classes_New import Simulator
@@ -9,6 +11,243 @@ from .GPBO_Classes_New import Simulator
 # NOTE: pyomo is imported lazily inside the Müller case study solve method
 # (__solve_pyomo_Muller_min) so the rest of the case studies / the package import
 # without pyomo installed. Pyomo + an `ipopt` solver are only needed for CS2/CS3.
+
+
+@dataclass
+class CalibrationProblem:
+    """
+    A model-calibration problem: a model to calibrate, its parameters, and the
+    data (or a synthetic ground truth) to calibrate against.
+
+    This is the user-facing way to define a problem. Two modes:
+
+    - **Real calibration** — supply ``experimental_data=(x, y)`` measured from the
+      system; there is no known ground truth.
+    - **Synthetic benchmark** — supply ``true_params`` (the "reference" parameters);
+      experimental data is generated from the model at those parameters. This is the
+      mode used by the paper's built-in case studies (see :func:`get_case_study`).
+
+    Parameters
+    ----------
+    model : Callable
+        The (expensive) model to calibrate, called as ``model(theta, x) -> y`` for a
+        parameter vector ``theta`` and experimental condition(s) ``x``. Stateful models
+        (solvers, fixed data) should capture that state in a closure or callable object.
+    param_names : list[str]
+        Names of the calibrated parameters, in order.
+    param_bounds : list[tuple]
+        ``(lo, hi)`` bounds per parameter (same length/order as ``param_names``).
+    x_bounds : list[tuple] or None
+        ``(lo, hi)`` bounds per experimental-design dimension, if conditions are sampled.
+    x_values : np.ndarray or None
+        Fixed experimental conditions, if the design is not sampled (e.g. VLE data).
+    experimental_data : tuple or None
+        ``(x, y)`` measured data for real calibration. Mutually exclusive with ``true_params``.
+    true_params : np.ndarray or None
+        Reference parameters for a synthetic benchmark. Mutually exclusive with ``experimental_data``.
+    noise : float or None
+        Optional noise level associated with the problem (informational; the synthetic
+        data-generation noise is set when building the simulator).
+    name : str
+        Human-readable problem name.
+    indices_to_consider : list[int] or None
+        Advanced: subset of parameter indices actually calibrated (defaults to all).
+        Used by the built-in Müller studies, which vary only a subset of 24 parameters.
+
+    Raises
+    ------
+    AssertionError
+        If the fields are inconsistent (see __post_init__).
+    """
+
+    model: Callable
+    param_names: list
+    param_bounds: list
+    x_bounds: Optional[list] = None
+    x_values: Optional[np.ndarray] = None
+    experimental_data: Optional[tuple] = None
+    true_params: Optional[np.ndarray] = None
+    noise: Optional[float] = None
+    name: str = ""
+    indices_to_consider: Optional[list] = None
+
+    def __post_init__(self):
+        assert callable(self.model), "model must be callable as model(theta, x)"
+        assert len(self.param_names) == len(self.param_bounds), (
+            "param_names and param_bounds must have the same length "
+            f"({len(self.param_names)} vs {len(self.param_bounds)})"
+        )
+        for i, b in enumerate(self.param_bounds):
+            assert len(b) == 2 and b[0] < b[1], (
+                f"param_bounds[{i}] must be (lo, hi) with lo < hi, got {b}"
+            )
+        # Exactly one of experimental_data / true_params (real vs synthetic mode).
+        assert (self.experimental_data is None) != (self.true_params is None), (
+            "provide exactly one of experimental_data (real calibration) or "
+            "true_params (synthetic benchmark)"
+        )
+        if self.true_params is not None:
+            tp = np.asarray(self.true_params, dtype=float)
+            assert len(tp) == len(self.param_names), (
+                f"true_params length ({len(tp)}) must match param_names ({len(self.param_names)})"
+            )
+            for i, (lo, hi) in enumerate(self.param_bounds):
+                assert lo <= tp[i] <= hi, (
+                    f"true_params[{i}]={tp[i]} is outside its bound ({lo}, {hi})"
+                )
+        if self.experimental_data is not None:
+            assert len(self.experimental_data) == 2, "experimental_data must be (x, y)"
+            x_exp, y_exp = self.experimental_data
+            assert len(x_exp) == len(y_exp), (
+                f"experimental_data x and y must have the same length "
+                f"({len(x_exp)} vs {len(y_exp)})"
+            )
+        # Trial model evaluation: catches a theta-dimension mismatch between the model
+        # and param_* by actually calling it. Use true_params when available (known
+        # evaluable), else the mid-point of the parameter bounds.
+        if self.true_params is not None:
+            trial_theta = np.asarray(self.true_params, dtype=float)
+        else:
+            trial_theta = np.array([(lo + hi) / 2 for lo, hi in self.param_bounds])
+        trial_x = None
+        if self.x_values is not None and len(self.x_values):
+            trial_x = np.asarray(self.x_values)[0]
+        elif self.x_bounds is not None:
+            trial_x = np.array([(lo + hi) / 2 for lo, hi in self.x_bounds])
+        if trial_x is not None:
+            try:
+                y_trial = self.model(trial_theta, trial_x)
+            except Exception as e:  # pragma: no cover - surfaced as a clear error
+                raise AssertionError(
+                    "model(theta, x) failed on a trial evaluation "
+                    f"(theta dim {len(trial_theta)}, x={trial_x}): {e!r}. "
+                    "Check that model's signature and theta dimension match param_names."
+                )
+            assert np.all(np.isfinite(np.asarray(y_trial, dtype=float))), (
+                "model(theta, x) returned non-finite values at the trial evaluation"
+            )
+
+
+class _CaseStudyModel:
+    """
+    Picklable ``model(theta, x)`` wrapping a built-in ``calc_y_fxn(theta, x, args)``.
+
+    A plain class (not a closure) so that a Simulator holding it -- and the BO_Results
+    that pickle the Simulator -- remain picklable, matching the original design where the
+    module-level calc_y_fxn and its args dict were stored directly.
+    """
+
+    def __init__(self, calc_y_fxn, args):
+        self.calc_y_fxn = calc_y_fxn
+        self.args = args
+
+    def __call__(self, theta, x):
+        return self.calc_y_fxn(theta, x, self.args)
+
+
+class _CalcYFromModel:
+    """
+    Picklable 3-arg ``calc_y_fxn(theta, x, args)`` delegating to a ``model(theta, x)``.
+
+    Lets a Simulator be built from any CalibrationProblem.model while keeping the
+    3-argument calling convention Simulator expects (the extra ``args`` is ignored;
+    model state is captured by the model object itself).
+    """
+
+    def __init__(self, model):
+        self.model = model
+
+    def __call__(self, theta, x, args=None):
+        return self.model(theta, x)
+
+
+def _problem_from_cs_class(cs_class):
+    """Build a CalibrationProblem from an internal CS* case-study class (synthetic mode)."""
+    # Public model(theta, x); the built-in models take a third args dict, captured here
+    # via a picklable adapter object (see _CaseStudyModel).
+    model = _CaseStudyModel(cs_class.calc_y_fxn, cs_class.calc_y_fxn_args)
+
+    return CalibrationProblem(
+        model=model,
+        param_names=list(cs_class.theta_names),
+        param_bounds=list(zip(cs_class.bounds_theta_l, cs_class.bounds_theta_u)),
+        x_bounds=list(zip(cs_class.bounds_x_l, cs_class.bounds_x_u)),
+        true_params=cs_class.theta_ref,
+        name=cs_class.name,
+        indices_to_consider=list(cs_class.idcs_to_consider),
+    )
+
+
+def get_case_study(cs_num):
+    """
+    Return one of the paper's built-in case studies as a :class:`CalibrationProblem`.
+
+    Parameters
+    ----------
+    cs_num : int
+        Case-study identifier (1, 2, 3, 10, 11, 12, 13, 14, 15, 16, 17).
+
+    Returns
+    -------
+    CalibrationProblem
+        The built-in problem (synthetic-benchmark mode, with ``true_params`` set).
+    """
+    return _problem_from_cs_class(get_cs_class_from_val(cs_num))
+
+
+def make_case_study_simulator(problem, noise_mean, noise_std, seed):
+    """
+    Build the internal :class:`Simulator` engine from a :class:`CalibrationProblem`.
+
+    Parameters
+    ----------
+    problem : CalibrationProblem
+        The problem definition (a built-in from :func:`get_case_study` or a user's own).
+    noise_mean, noise_std : float, int, or None
+        Noise mean / standard deviation for synthetic data generation (None std -> 5%
+        of mean(Y_exp)).
+    seed : int or None
+        RNG seed for data generation.
+
+    Returns
+    -------
+    Simulator
+    """
+    n_params = len(problem.param_names)
+    idcs = (
+        problem.indices_to_consider
+        if problem.indices_to_consider is not None
+        else list(range(n_params))
+    )
+    theta_l = [b[0] for b in problem.param_bounds]
+    theta_u = [b[1] for b in problem.param_bounds]
+    if problem.x_bounds is not None:
+        x_l = [b[0] for b in problem.x_bounds]
+        x_u = [b[1] for b in problem.x_bounds]
+    elif problem.x_values is not None:
+        arr = np.atleast_2d(np.asarray(problem.x_values))
+        x_l = list(np.min(arr, axis=0))
+        x_u = list(np.max(arr, axis=0))
+    else:
+        raise AssertionError("problem must define x_bounds or x_values")
+
+    # 3-arg adapter for Simulator (picklable); problem.model already captures model state.
+    calc_y_fxn = _CalcYFromModel(problem.model)
+
+    return Simulator(
+        idcs,
+        problem.true_params,
+        problem.param_names,
+        theta_l,
+        x_l,
+        theta_u,
+        x_u,
+        noise_mean,
+        noise_std,
+        seed,
+        calc_y_fxn,
+        None,
+    )
 
 
 def get_cs_class_from_val(cs_num):
@@ -77,54 +316,10 @@ def simulator_helper_test_fxns(cs_num, noise_mean, noise_std, seed):
     AssertionError
         If any of the required parameters are missing or not of the correct type or value
     """
-    assert cs_num in [
-        1,
-        2,
-        3,
-        10,
-        11,
-        12,
-        13,
-        14,
-        15,
-        16,
-        17,
-    ], "cs_num must be 1,2,3,10,11,12,13,14,15,16,17 not {}".format(cs_num)
-    # Get class based on cs number
-    if cs_num == 1:
-        cs_class = CS1()
-    elif 2 <= cs_num <= 3:
-        cs_class = CSMuller(cs_num)
-    elif cs_num == 10:
-        cs_class = CS10()
-    elif cs_num == 11:
-        cs_class = CS11()
-    elif cs_num == 12:
-        cs_class = CS12()
-    elif cs_num == 13:
-        cs_class = CS13()
-    elif cs_num == 14:
-        cs_class = CS14()
-    elif cs_num == 15:
-        cs_class = CS15()
-    elif cs_num == 16:
-        cs_class = CS16()
-    elif cs_num == 17:
-        cs_class = CS17()
-
-    return Simulator(
-        cs_class.idcs_to_consider,
-        cs_class.theta_ref,
-        cs_class.theta_names,
-        cs_class.bounds_theta_l,
-        cs_class.bounds_x_l,
-        cs_class.bounds_theta_u,
-        cs_class.bounds_x_u,
-        noise_mean,
-        noise_std,
-        seed,
-        cs_class.calc_y_fxn,
-        cs_class.calc_y_fxn_args,
+    # Backwards-compatible wrapper: build the case study as a CalibrationProblem and
+    # then the Simulator from it (numerically identical to the old direct construction).
+    return make_case_study_simulator(
+        get_case_study(cs_num), noise_mean, noise_std, seed
     )
 
 
