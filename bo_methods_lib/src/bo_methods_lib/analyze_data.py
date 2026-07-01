@@ -1810,8 +1810,8 @@ class General_Analysis:
                     heat_map_sse_data.sse_var
                 )
             elif method.is_emulator == False:
-                heat_map_sse_data.acq = gp_emulator.eval_ei_misc(
-                    heat_map_sse_data, exp_data, ep_bias, best_error_metrics
+                heat_map_sse_data.acq = gp_emulator.expected_improvement(
+                    data=heat_map_sse_data, exp_data=exp_data, ep_bias=ep_bias, best_error_metrics=best_error_metrics
                 )[0]
             # In older data, sparse grid depth is not a set parameter. Therefore, we set the number of points to 2000
             # This will be irrelevant for non-MC and SG data anyway
@@ -1857,8 +1857,8 @@ class General_Analysis:
                         target="cand", method=method, exp_data=exp_data
                     )
                     # Otherwise objective is ei
-                    ei_output = gp_emulator.eval_ei_cand(
-                        exp_data, ep_bias, best_error_metrics, method, sg_mc_samples
+                    ei_output = gp_emulator.expected_improvement(
+                        target="cand", exp_data=exp_data, ep_bias=ep_bias, best_error_metrics=best_error_metrics, method=method, sg_mc_samples=sg_mc_samples
                     )[0]
                     ei_vals.append(ei_output)
 

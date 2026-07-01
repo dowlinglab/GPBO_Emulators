@@ -2072,10 +2072,7 @@ class ObjectiveGP(GPEmulator):
     predict_sse(target=None, data=None, covar=False): GP-predicted SSE mean and (co)variance
     calc_best_error(): Calculates the best error metrics for the GP
     __eval_gp_ei(sim_data, exp_data, ep_bias, best_error_metrics): Evaluates the expected improvement for the GP
-    eval_ei_misc(misc_data, exp_data, ep_bias, best_error_metrics): Evaluates the expected improvement for miscellaneous data
-    eval_ei_test(exp_data, ep_bias, best_error_metrics): Evaluates the expected improvement for testing data
-    eval_ei_val(exp_data, ep_bias, best_error_metrics): Evaluates the expected improvement for validation data
-    eval_ei_cand(exp_data, ep_bias, best_error_metrics): Evaluates the expected improvement for candidate data
+    expected_improvement(target=None, data=None, exp_data=None, ep_bias=None, best_error_metrics=None): Expected improvement acquisition
     append_training_point(theta_best_sse_data): Adds the next parameter set to the training data
     """
 
@@ -2480,34 +2477,30 @@ class ObjectiveGP(GPEmulator):
 
         return ei, ei_terms_df
 
-    def eval_ei_misc(self, misc_data, exp_data, ep_bias, best_error_metrics):
+    def expected_improvement(self, target=None, data=None, exp_data=None, ep_bias=None,
+                             best_error_metrics=None):
         """
-        Evaluates GPBO acquisition function (EI) for miscellaneous parameter sets
+        Expected-improvement acquisition for the standard/objective GP.
 
-        Parmaeters
-        ----------
-        misc_data: Data
-            Data to evaluate ei for
-        exp_data: Data
-            The experimental data to evaluate ei with
-        ep_bias: ExplorationBias
-            The exploration bias class
-        best_error_metrics: tuple(float, np.ndarray, np.ndarray)
-            The best error, best error parameter set, and  best_error_x values of the method. Hint: use calc_best_error()
+        Collapses the former eval_ei_{test,val,cand,misc}. Choose a built-in `target`
+        ("test"/"val"/"cand") or pass an arbitrary `data`. `best_error_metrics` is the
+        (best_error, best_theta, best_error_x) tuple from calc_best_error().
 
         Returns
         -------
-        ei: np.ndarray
-            The expected improvement of all the data in test_data
-        ei_terms_df: pd.DataFrame
-            Pandas dataframe containing the values of calculations associated with ei for the parameter sets
-
-        Raises
-        ------
-        AssertionError
-            If any of the required parameters are missing or not of the correct type or value
+        ei : np.ndarray
+        ei_terms_df : pd.DataFrame
         """
-        assert isinstance(misc_data, Data), "misc_data must be type Data"
+        if target == "test":
+            data = self.test_data
+        elif target == "val":
+            data = self.gp_val_data
+        elif target == "cand":
+            data = self.cand_data
+        elif target is not None:
+            raise ValueError("target must be 'test', 'val', 'cand', or None")
+
+        assert isinstance(data, Data), "data must be type Data"
         assert isinstance(exp_data, Data), "exp_data must be type Data"
         assert isinstance(
             ep_bias, ExplorationBias
@@ -2515,126 +2508,8 @@ class ObjectiveGP(GPEmulator):
         assert (
             isinstance(best_error_metrics, tuple) and len(best_error_metrics) == 3
         ), "Error metric must be a tuple of length 3"
-        ei, ei_terms_df = self.__eval_gp_ei(
-            misc_data, exp_data, ep_bias, best_error_metrics
-        )
-        return ei, ei_terms_df
 
-    def eval_ei_test(self, exp_data, ep_bias, best_error_metrics):
-        """
-        Evaluates GPBO acquisition function (EI) for testing parameter sets
-
-        Parmaeters
-        ----------
-        exp_data: Data
-            The experimental data to evaluate ei with
-        ep_bias: ExplorationBias
-            The exploration bias class
-        best_error_metrics: tuple(float, np.ndarray, np.ndarray)
-            The best error, best error parameter set, and  best_error_x values of the method. Hint: use calc_best_error()
-
-        Returns
-        -------
-        ei: np.ndarray
-            The expected improvement of all the data in test_data
-        ei_terms_df: pd.DataFrame
-            Pandas dataframe containing the values of calculations associated with ei for the parameter sets
-
-        Raises
-        ------
-        AssertionError
-            If any of the required parameters are missing or not of the correct type or value
-        """
-        assert isinstance(self.test_data, Data), "self.test_data must be type Data"
-        assert isinstance(exp_data, Data), "exp_data must be type Data"
-        assert isinstance(
-            ep_bias, ExplorationBias
-        ), "ep_bias must be type Exploration_bias"
-        assert (
-            isinstance(best_error_metrics, tuple) and len(best_error_metrics) == 3
-        ), "Error metric must be a tuple of length 3"
-        ei, ei_terms_df = self.__eval_gp_ei(
-            self.test_data, exp_data, ep_bias, best_error_metrics
-        )
-        return ei, ei_terms_df
-
-    def eval_ei_val(self, exp_data, ep_bias, best_error_metrics):
-        """
-        Evaluates GPBO acquisition function (EI) for validation parameter sets
-
-        Parmaeters
-        ----------
-        exp_data: Data
-            The experimental data to evaluate ei with
-        ep_bias: ExplorationBias
-            The exploration bias class
-        best_error_metrics: tuple(float, np.ndarray, np.ndarray)
-            The best error, best error parameter set, and  best_error_x values of the method. Hint: use calc_best_error()
-
-        Returns
-        -------
-        ei: np.ndarray
-            The expected improvement of all the data in gp_val_data
-        ei_terms_df: pd.DataFrame
-            Pandas dataframe containing the values of calculations associated with ei for the parameter sets
-
-        Raises
-        ------
-        AssertionError
-            If any of the required parameters are missing or not of the correct type or value
-        """
-        assert isinstance(self.gp_val_data, Data), "self.gp_val_data must be type Data"
-        assert isinstance(exp_data, Data), "exp_data must be type Data"
-        assert isinstance(
-            ep_bias, ExplorationBias
-        ), "ep_bias must be type Exploration_bias"
-        assert (
-            isinstance(best_error_metrics, tuple) and len(best_error_metrics) == 3
-        ), "Error metric must be a tuple of length 3"
-        ei, ei_terms_df = self.__eval_gp_ei(
-            self.gp_val_data, exp_data, ep_bias, best_error_metrics
-        )
-
-        return ei, ei_terms_df
-
-    def eval_ei_cand(self, exp_data, ep_bias, best_error_metrics):
-        """
-        Evaluates GPBO acquisition function (EI) for candidate parameter sets
-
-        Parmaeters
-        ----------
-        exp_data: Data
-            The experimental data to evaluate ei with
-        ep_bias: ExplorationBias
-            The exploration bias class
-        best_error_metrics: tuple(float, np.ndarray, np.ndarray)
-            The best error, best error parameter set, and  best_error_x values of the method. Hint: use calc_best_error()
-
-        Returns
-        -------
-        ei: np.ndarray
-            The expected improvement of all the data in gp_val_data
-        ei_terms_df: pd.DataFrame
-            Pandas dataframe containing the values of calculations associated with ei for the parameter sets
-
-        Raises
-        ------
-        AssertionError
-            If any of the required parameters are missing or not of the correct type or value
-        """
-        assert isinstance(self.cand_data, Data), "self.cand_data must be type Data"
-        assert isinstance(exp_data, Data), "exp_data must be type Data"
-        assert isinstance(
-            ep_bias, ExplorationBias
-        ), "ep_bias must be type Exploration_bias"
-        assert (
-            isinstance(best_error_metrics, tuple) and len(best_error_metrics) == 3
-        ), "Error metric must be a tuple of length 3"
-        ei, ei_terms_df = self.__eval_gp_ei(
-            self.cand_data, exp_data, ep_bias, best_error_metrics
-        )
-
-        return ei, ei_terms_df
+        return self.__eval_gp_ei(data, exp_data, ep_bias, best_error_metrics)
 
     def append_training_point(self, theta_best_sse_data):
         """
@@ -2693,10 +2568,7 @@ class EmulatorGP(GPEmulator):
     predict_sse(target=None, data=None, method=None, exp_data=None, covar=False): GP-predicted SSE mean and (co)variance
     calc_best_error(method, exp_data): Calculates the best error metrics for the GP
     __eval_gp_ei(sim_data, exp_data, ep_bias, best_error_metrics, method, sg_mc_samples): Evaluates the expected improvement for the GP
-    eval_ei_misc(misc_data, exp_data, ep_bias, best_error_metrics, method, sg_mc_samples): Evaluates the expected improvement for miscellaneous data
-    eval_ei_test(exp_data, ep_bias, best_error_metrics, method, sg_mc_samples): Evaluates the expected improvement for testing data
-    eval_ei_val(exp_data, ep_bias, best_error_metrics, method, sg_mc_samples): Evaluates the expected improvement for validation data
-    eval_ei_cand(exp_data, ep_bias, best_error_metrics, method, sg_mc_samples): Evaluates the expected improvement for candidate data
+    expected_improvement(target=None, data=None, exp_data=None, ep_bias=None, best_error_metrics=None, method=None, sg_mc_samples=2000): Expected improvement acquisition
     append_training_point(theta_best_data): Adds the next parameter set to the training data
     """
 
@@ -3266,50 +3138,37 @@ class EmulatorGP(GPEmulator):
 
         return ei, ei_terms_df
 
-    def eval_ei_misc(
-        self,
-        misc_data,
-        exp_data,
-        ep_bias,
-        best_error_metrics,
-        method,
-        sg_mc_samples=2000,
-    ):
+    def expected_improvement(self, target=None, data=None, exp_data=None, ep_bias=None,
+                             best_error_metrics=None, method=None, sg_mc_samples=2000):
         """
-        Evaluates the (EI) acquisition function for a miscellaneous data set
+        Expected-improvement acquisition for the emulator GP.
 
-        Parmaeters
-        ----------
-        sim_data: Data
-            Data to evaluate ei for
-        exp_data: Data
-            The experimental data to evaluate ei with
-        ep_bias: ExplorationBias
-            The exploration bias class
-        best_error_metrics: tuple(float, np.ndarray, np.ndarray)
-            The best error (sse), best error parameter set, and best_error_x (squared error) values of the method. Hint: use calc_best_error()
-        method: Method class
-            Method for GP Emulation
-        sg_mc_samples: int, default 2000
-            Number of samples to use for the Tasmanian sparse grid or Monte Carlo approaches
+        Collapses the former eval_ei_{test,val,cand,misc}. Choose a built-in `target`
+        ("test"/"val"/"cand") or pass an arbitrary `data`. Emulator EI needs the `method`
+        and experimental `exp_data`; `sg_mc_samples` sets the sparse-grid / Monte-Carlo
+        sample count. `best_error_metrics` is the (best_error, best_theta, best_error_x)
+        tuple from calc_best_error().
 
         Returns
         -------
-        ei: np.ndarray
-            The expected improvement of all the data in misc_data
-        ei_terms_df: pd.DataFrame
-            Pandas dataframe containing the values of calculations associated with ei for the parameter sets
-
-        Raises
-        ------
-        AssertionError
-            If any of the required parameters are missing or not of the correct type or value
+        ei : np.ndarray
+        ei_terms_df : pd.DataFrame
 
         Notes
         -----
-        This function will fail for the sparse grid and Monte Carlo methods when more than one parameter set is used since it requires a single sample covariance matrix
+        The sparse-grid and Monte-Carlo methods require a single sample covariance
+        matrix, so `data` must contain a single unique parameter set for those.
         """
-        assert isinstance(misc_data, Data), "misc_data must be type Data"
+        if target == "test":
+            data = self.test_data
+        elif target == "val":
+            data = self.gp_val_data
+        elif target == "cand":
+            data = self.cand_data
+        elif target is not None:
+            raise ValueError("target must be 'test', 'val', 'cand', or None")
+
+        assert isinstance(data, Data), "data must be type Data"
         assert isinstance(exp_data, Data), "exp_data must be type Data"
         assert isinstance(
             ep_bias, ExplorationBias
@@ -3325,203 +3184,14 @@ class EmulatorGP(GPEmulator):
         ), "method must be Type 2. Hint: Must have method.method_name.value > 2"
 
         if method.method_name.value in [5, 6]:
-            if len(misc_data.get_unique_theta()) > 1:
+            if len(data.get_unique_theta()) > 1:
                 raise ValueError(
                     "Sparse Grid and Monte Carlo methods require a single sample covariance matrix"
                 )
 
-        ei, ei_terms_df = self.__eval_gp_ei(
-            misc_data, exp_data, ep_bias, best_error_metrics, method, sg_mc_samples
+        return self.__eval_gp_ei(
+            data, exp_data, ep_bias, best_error_metrics, method, sg_mc_samples
         )
-
-        return ei, ei_terms_df
-
-    def eval_ei_test(
-        self, exp_data, ep_bias, best_error_metrics, method, sg_mc_samples=2000
-    ):
-        """
-        Evaluates the (EI) acquisition function for a miscellaneous data set
-
-        Parmaeters
-        ----------
-        sim_data: Data
-            Data to evaluate ei for
-        exp_data: Data
-            The experimental data to evaluate ei with
-        ep_bias: ExplorationBias
-            The exploration bias class
-        best_error_metrics: tuple(float, np.ndarray, np.ndarray)
-            The best error (sse), best error parameter set, and best_error_x (squared error) values of the method. Hint: use calc_best_error()
-        method: Method class
-            Method for GP Emulation
-        sg_mc_samples: int, default 2000
-            Number of samples to use for the Tasmanian sparse grid or Monte Carlo approaches
-
-        Returns
-        -------
-        ei: np.ndarray
-            The expected improvement of all the data in misc_data
-        ei_terms_df: pd.DataFrame
-            Pandas dataframe containing the values of calculations associated with ei for the parameter sets
-
-        Raises
-        ------
-        AssertionError
-            If any of the required parameters are missing or not of the correct type or value
-
-        Notes
-        -----
-        This function will fail for the sparse grid and Monte Carlo methods when more than one parameter set is used since it requires a single sample covariance matrix
-        """
-        assert isinstance(self.test_data, Data), "self.test_data must be type Data"
-        assert isinstance(exp_data, Data), "exp_data must be type Data"
-        assert isinstance(
-            ep_bias, ExplorationBias
-        ), "ep_bias must be type Exploration_bias"
-        assert (
-            isinstance(best_error_metrics, tuple) and len(best_error_metrics) == 3
-        ), "Error metric must be a tuple of length 3"
-        assert isinstance(
-            method, GPBOMethod
-        ), "method must be instance of GPBOMethod"
-        assert (
-            6 >= method.method_name.value > 2
-        ), "method must be Type 2. Hint: Must have method.method_name.value > 2"
-        if method.method_name.value in [5, 6]:
-            if len(self.test_data.get_unique_theta()) > 1:
-                raise ValueError(
-                    "Sparse Grid and Monte Carlo methods require a single sample covariance matrix"
-                )
-        ei, ei_terms_df = self.__eval_gp_ei(
-            self.test_data, exp_data, ep_bias, best_error_metrics, method, sg_mc_samples
-        )
-
-        return ei, ei_terms_df
-
-    def eval_ei_val(
-        self, exp_data, ep_bias, best_error_metrics, method, sg_mc_samples=2000
-    ):
-        """
-        Evaluates gp acquisition function for validation data. In this case, ei
-
-        Parmaeters
-        ----------
-        sim_data: Data
-            Simualted data to evaluate ei for
-        exp_data: Data
-            The experimental data to evaluate ei with
-        ep_bias: ExplorationBias
-            The exploration bias class
-        best_error_metrics: tuple(float, np.ndarray, np.ndarray)
-            The best error (sse), best error parameter set, and best_error_x (squared error) values of the method
-        method: Method class
-            Method for GP Emulation
-        sg_mc_samples: int, default 2000
-            Number of to use for the Tasmanian sparse grid or MC approaches
-
-        Returns
-        -------
-        ei: np.ndarray,
-            The expected improvement of all the data in gp_val_data
-        ei_terms_df: pd.DataFrame
-            Pandas dataframe containing the values of calculations associated with ei for the parameter sets
-
-        Raises
-        ------
-        AssertionError
-            If any of the required parameters are missing or not of the correct type or value
-        """
-        assert isinstance(self.gp_val_data, Data), "self.gp_val_data must be type Data"
-        assert isinstance(exp_data, Data), "exp_data must be type Data"
-        assert isinstance(
-            ep_bias, ExplorationBias
-        ), "ep_bias must be type Exploration_bias"
-        assert (
-            isinstance(best_error_metrics, tuple) and len(best_error_metrics) == 3
-        ), "best_error_metrics must be tuple of length 3"
-        assert isinstance(
-            method, GPBOMethod
-        ), "method must be instance of GPBOMethod"
-        assert (
-            6 >= method.method_name.value > 2
-        ), "method must be Type 2. Hint: Must have method.method_name.value > 2"
-
-        if method.method_name.value in [5, 6]:
-            if len(self.gp_val_data.get_unique_theta()) > 1:
-                raise ValueError(
-                    "Sparse Grid and Monte Carlo methods require a single sample covariance matrix"
-                )
-
-        ei, ei_terms_df = self.__eval_gp_ei(
-            self.gp_val_data,
-            exp_data,
-            ep_bias,
-            best_error_metrics,
-            method,
-            sg_mc_samples,
-        )
-
-        return ei, ei_terms_df
-
-    def eval_ei_cand(
-        self, exp_data, ep_bias, best_error_metrics, method, sg_mc_samples=2000
-    ):
-        """
-        Evaluates gp acquisition function for the candidate theta data. In this case, ei
-
-        Parmaeters
-        ----------
-        sim_data: Data
-            Simualted data to evaluate ei for
-        exp_data: Data
-            The experimental data to evaluate ei with
-        ep_bias: ExplorationBias
-            The exploration bias class
-        best_error_metrics: tuple(float, np.ndarray, np.ndarray)
-            The best error (sse), best error parameter set, and best_error_x (squared error) values of the method
-        method: Method class
-            Method for GP Emulation
-        sg_mc_samples: int, default 2000
-            Number of to use for the Tasmanian sparse grid or MC approaches
-
-        Returns
-        -------
-        ei: np.ndarray
-            The expected improvement of all the data in candidate feature
-        ei_terms_df: pd.DataFrame
-            Pandas dataframe containing the values of calculations associated with ei for the parameter sets
-
-        Raises
-        ------
-        AssertionError
-            If any of the required parameters are missing or not of the correct type or value
-        """
-        assert isinstance(self.cand_data, Data), "self.cand_data must be type Data"
-        assert isinstance(exp_data, Data), "exp_data must be type Data"
-        assert isinstance(
-            ep_bias, ExplorationBias
-        ), "ep_bias must be type Exploration_bias"
-        assert (
-            isinstance(best_error_metrics, tuple) and len(best_error_metrics) == 3
-        ), "best_error_metrics must be tuple of length 3"
-        assert isinstance(
-            method, GPBOMethod
-        ), "method must be instance of GPBOMethod"
-        assert (
-            6 >= method.method_name.value > 2
-        ), "method must be Type 2. Hint: Must have method.method_name.value > 2"
-
-        if method.method_name.value in [5, 6]:
-            if len(self.cand_data.get_unique_theta()) > 1:
-                raise ValueError(
-                    "Sparse Grid and Monte Carlo methods require a single sample covariance matrix"
-                )
-
-        ei, ei_terms_df = self.__eval_gp_ei(
-            self.cand_data, exp_data, ep_bias, best_error_metrics, method, sg_mc_samples
-        )
-
-        return ei, ei_terms_df
 
     def append_training_point(self, theta_best_data):
         """
@@ -5096,8 +4766,9 @@ class GPBODriver:
         # Note - Use Sparse grid EI for approximations
         # Evaluate EI using Sparse Grid or EI (This is relatively quick)
         method_3 = GPBOMethod(MethodName(3))
-        sp_data_ei, iter_max_ei_terms = self.gp_emulator.eval_ei_misc(
-            sp_data, self.exp_data, self.ep_bias, best_error_metrics, method_3
+        sp_data_ei, iter_max_ei_terms = self.gp_emulator.expected_improvement(
+            data=sp_data, exp_data=self.exp_data, ep_bias=self.ep_bias,
+            best_error_metrics=best_error_metrics, method=method_3
         )
 
         ##Sort by min(-ei)
@@ -5301,16 +4972,18 @@ class GPBODriver:
             else:
                 # Otherwise objective is ei
                 if self.method.is_emulator == False:
-                    ei_output = self.gp_emulator.eval_ei_cand(
-                        self.exp_data, self.ep_bias, best_error_metrics
+                    ei_output = self.gp_emulator.expected_improvement(
+                        target="cand", exp_data=self.exp_data, ep_bias=self.ep_bias,
+                        best_error_metrics=best_error_metrics
                     )
                 else:
-                    ei_output = self.gp_emulator.eval_ei_cand(
-                        self.exp_data,
-                        self.ep_bias,
-                        best_error_metrics,
-                        self.method,
-                        self.sg_mc_samples,
+                    ei_output = self.gp_emulator.expected_improvement(
+                        target="cand",
+                        exp_data=self.exp_data,
+                        ep_bias=self.ep_bias,
+                        best_error_metrics=best_error_metrics,
+                        method=self.method,
+                        sg_mc_samples=self.sg_mc_samples,
                     )
                 obj = -1 * ei_output[0]
 
@@ -5681,20 +5354,20 @@ class GPBODriver:
         if self.method.method_name.value != 7:
             opt_acq, acq_theta_data = self.__opt_with_scipy("neg_ei", get_y = True, w_noise = self.cs_params.w_noise)
             if self.method.is_emulator == True:
-                ei_args = (
-                    acq_theta_data,
-                    self.exp_data,
-                    self.ep_bias,
-                    best_error_metrics,
-                    self.method,
-                    self.sg_mc_samples,
+                ei_args = dict(
+                    data=acq_theta_data,
+                    exp_data=self.exp_data,
+                    ep_bias=self.ep_bias,
+                    best_error_metrics=best_error_metrics,
+                    method=self.method,
+                    sg_mc_samples=self.sg_mc_samples,
                 )
             else:
-                ei_args = (
-                    acq_theta_data,
-                    self.exp_data,
-                    self.ep_bias,
-                    best_error_metrics,
+                ei_args = dict(
+                    data=acq_theta_data,
+                    exp_data=self.exp_data,
+                    ep_bias=self.ep_bias,
+                    best_error_metrics=best_error_metrics,
                 )
         else:
             opt_acq, acq_theta_data = self.__opt_with_scipy("E_sse", get_y = True, w_noise = self.cs_params.w_noise)
@@ -5726,7 +5399,7 @@ class GPBODriver:
 
         # Evaluate max EI terms at theta
         if self.cs_params.save_data and not self.method.method_name.value == 7:
-            ei_max, iter_max_ei_terms = self.gp_emulator.eval_ei_misc(*ei_args)
+            ei_max, iter_max_ei_terms = self.gp_emulator.expected_improvement(**ei_args)
 
         # Turn min_sse_sim value into a float (this makes analyzing data from csvs and dataframes easier)
         min_sse_gp = float(min_sse)
