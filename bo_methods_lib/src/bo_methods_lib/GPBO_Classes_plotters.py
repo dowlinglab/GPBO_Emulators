@@ -18,7 +18,7 @@ import sklearn
 import matplotlib.pyplot as plt
 import matplotlib.colors as colors
 import matplotlib.ticker as ticker
-from .GPBO_Classes_New import Data, Method_name_enum
+from .GPBO_Classes_New import Data, MethodName
 from .analyze_data import *
 from .analyze_data import is_job_like, JobContext  # explicit (robust if analyze_data adds __all__)
 from .GPBO_Class_fxns import get_cs_class_from_val
@@ -180,7 +180,7 @@ class Plotters:
             be, be_theta = self.analyzer.get_best_error(job_pointer[i])
             GPBO_method_val = sp_data["meth_name_val"]
 
-            shrt_name = GPBO_Methods(Method_name_enum(GPBO_method_val)).report_name
+            shrt_name = GPBOMethod(MethodName(GPBO_method_val)).report_name
 
             # Get Number of runs in the job
             runs_in_job = sp_data["bo_runs_in_job"]

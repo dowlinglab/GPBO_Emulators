@@ -9,11 +9,11 @@ All example runs use small budgets and fixed seeds so they finish quickly and
 reproducibly — they demonstrate the API, they are not paper-scale studies.
 """
 from bo_methods_lib.GPBO_Classes_New import (
-    Method_name_enum,
-    Ep_enum,
-    Kernel_enum,
-    Gen_meth_enum,
-    GPBO_Methods,
+    MethodName,
+    EpSchedule,
+    Kernel,
+    GenMethod,
+    GPBOMethod,
     Exploration_Bias,
     CaseStudyParameters,
     GPBO_Driver,
@@ -91,10 +91,10 @@ def run_case_study(cs_num, method_val=4, iters=10, runs=1, seed=1,
     meta = CASE_STUDIES[cs_num]
     import numpy as np
 
-    method = GPBO_Methods(Method_name_enum(method_val))
-    kernel = Kernel_enum(1)                 # Matern 5/2
-    gen_meth_theta = Gen_meth_enum(1)       # Latin hypercube over parameters
-    gen_meth_x = Gen_meth_enum(2)           # grid over state points
+    method = GPBOMethod(MethodName(method_val))
+    kernel = Kernel(1)                 # Matern 5/2
+    gen_meth_theta = GenMethod(1)       # Latin hypercube over parameters
+    gen_meth_x = GenMethod(2)           # grid over state points
     x_vals = np.array(meta["x_vals"]) if meta["x_vals"] is not None else None
 
     # 1. Simulator for this case study (fixed data-generation seed keeps data reproducible)
@@ -109,7 +109,7 @@ def run_case_study(cs_num, method_val=4, iters=10, runs=1, seed=1,
     sim_sse_data = simulator.sim_data_to_sse_sim_data(method, sim_data, exp_data, 1.0, False)
 
     # 3. Exploration bias (constant alpha = 1) and case study parameters
-    ep_bias = Exploration_Bias(1, None, Ep_enum(1), None, None, None, None, None, None, None)
+    ep_bias = Exploration_Bias(1, None, EpSchedule(1), None, None, None, None, None, None, None)
     cs_params = CaseStudyParameters(
         get_cs_class_from_val(cs_num).name, 1, 1.0, True, kernel, None, None,
         retrain_gp, reopt_obj, False, iters, runs, False, None, seed, 1e-7, 1e-7, True, False,

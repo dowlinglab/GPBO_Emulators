@@ -53,15 +53,15 @@ def apply_patch(kind):
 
 def build_and_run(cs_val, meth_val, iters, runs, retrain_gp=25, reopt_obj=25):
     from bo_methods_lib.GPBO_Classes_New import (
-        Method_name_enum, Ep_enum, Kernel_enum, Gen_meth_enum,
-        GPBO_Methods, Exploration_Bias, CaseStudyParameters, GPBO_Driver,
+        MethodName, EpSchedule, Kernel, GenMethod,
+        GPBOMethod, Exploration_Bias, CaseStudyParameters, GPBO_Driver,
     )
     from bo_methods_lib.GPBO_Class_fxns import (
         simulator_helper_test_fxns, get_cs_class_from_val,
     )
-    method = GPBO_Methods(Method_name_enum(meth_val))
-    kernel = Kernel_enum(1); ep_enum = Ep_enum(1)
-    gmt, gmx = Gen_meth_enum(1), Gen_meth_enum(2)
+    method = GPBOMethod(MethodName(meth_val))
+    kernel = Kernel(1); ep_enum = EpSchedule(1)
+    gmt, gmx = GenMethod(1), GenMethod(2)
     nx = NUM_X_DATA[cs_val]; xv = X_VALS.get(cs_val)
     sim = simulator_helper_test_fxns(cs_val, 0, None, SIM_SEED)
     exp = sim.gen_exp_data(nx, gmx, xv, 0.01)

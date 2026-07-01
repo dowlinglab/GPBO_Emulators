@@ -29,7 +29,7 @@ import matplotlib.pyplot as plt
 from .gp_backend import get_backend
 
 
-class Method_name_enum(Enum):
+class MethodName(Enum):
     """
     The base class for any GPBO Method names
 
@@ -56,10 +56,10 @@ class Method_name_enum(Enum):
     C2 = 5
     D2 = 6
     A3 = 7
-    # Note use Method_name_enum.enum.name to call "A1"
+    # Note use MethodName.enum.name to call "A1"
 
 
-class Kernel_enum(Enum):
+class Kernel(Enum):
     """
     Base class for kernel choices
 
@@ -79,7 +79,7 @@ class Kernel_enum(Enum):
     RBF = 3
 
 
-class Gen_meth_enum(Enum):
+class GenMethod(Enum):
     """
     The base class for any GPBO Method names
 
@@ -97,7 +97,7 @@ class Gen_meth_enum(Enum):
     MESHGRID = 2
 
 
-class Obj_enum(Enum):
+class Objective(Enum):
     """
     The base class for any objective function
 
@@ -115,7 +115,7 @@ class Obj_enum(Enum):
     LN_OBJ = 2
 
 
-class Ep_enum(Enum):
+class EpSchedule(Enum):
     """
     The base class for any Method for calculating the decay of the exploration parameter
 
@@ -137,7 +137,7 @@ class Ep_enum(Enum):
     JASRASARIA = 4
 
 
-class GPBO_Methods:
+class GPBOMethod:
     """
     The base class for any GPBO Method
 
@@ -156,11 +156,11 @@ class GPBO_Methods:
         """
         Parameters
         ----------
-        method_name: Method_name_enum Class instance, The name associated with the method being tested. Enum type
+        method_name: MethodName Class instance, The name associated with the method being tested. Enum type
         """
         assert isinstance(
-            method_name, Method_name_enum
-        ), "method_name must be an instance of Method_name_enum"
+            method_name, MethodName
+        ), "method_name must be an instance of MethodName"
         # Constructor method
         self.method_name = method_name
         self.emulator = self.get_emulator()
@@ -220,9 +220,9 @@ class GPBO_Methods:
 
         # Objective function is ln_obj if it includes the letter B
         if self.method_name.name == "B1":
-            obj = Obj_enum(2)
+            obj = Objective(2)
         else:
-            obj = Obj_enum(1)
+            obj = Objective(1)
         return obj
 
     def get_sparse_mc(self):
@@ -268,7 +268,7 @@ class CaseStudyParameters:
         ep0 = 1.0, 
         sep_fact = 1.0,
         normalize = True,
-        kernel =  Kernel_enum(1),
+        kernel =  Kernel(1),
         lenscl = None,
         outputscl = None,
         retrain_GP = 25,
@@ -295,7 +295,7 @@ class CaseStudyParameters:
             The separation factor that decides what percentage of data will be training data. Between 0 and 1.
         normalize: bool, default True
             Determines whether feature data will be standardized (using sklearn RobustScaler)
-        kernel: Kernel_enum, default Kernel_enum(3) (RBF Kernel)
+        kernel: Kernel, default Kernel(3) (RBF Kernel)
             Determines which GP Kerenel to use
         lenscl: float, np.ndarray, or None, default None
             Value of the lengthscale hyperparameter - None if hyperparameters will be trained
@@ -687,7 +687,7 @@ class Simulator:
             Number of data to generate
         bounds: np.ndarray
             Array of parameter bounds
-        gen_meth: Gen_meth_enum
+        gen_meth: GenMethod
             ("LHS", "Meshgrid"). Determines whether data will be generated with an LHS or meshgrid
         set_seed: int
             Seed of random generation
@@ -1062,7 +1062,7 @@ class Simulator:
         assert (
             isinstance(num_theta_data, int) and num_theta_data > 0
         ), "num_theta_data must be int > 0"
-        gen_meth_theta = Gen_meth_enum(1)
+        gen_meth_theta = GenMethod(1)
 
         # Warn user if >5000 pts generated
         if num_theta_data > 5000:
@@ -1085,7 +1085,7 @@ class Simulator:
 
         Parameters
         ----------
-        method: GPBO_Methods
+        method: GPBOMethod
             Fully defined methods class which determines which method will be used
         sim_data: Data
             Class containing at least the theta_vals, x_vals, and y_vals for simulation
@@ -1520,7 +1520,7 @@ class GP_Emulator:
             The validation data for the GP. None if not saving validation data
         cand_data: Data
             Candidate theta value for evaluation with GPBO_Driver.opt_with_scipy()
-        kernel: Kernel_enum
+        kernel: Kernel
             Determines which GP Kerenel to use
         lenscl: float or None
             Value of the lengthscale hyperparameter - None if hyperparameters will be updated during training
@@ -2389,7 +2389,7 @@ class Type_1_GP_Emulator(GP_Emulator):
             The training data for the GP
         test_data: Data
             The testing data for the GP
-        kernel: Kernel_enum
+        kernel: Kernel
             Determines which GP Kerenel to use
         lenscl: float or None
             Value of the lengthscale hyperparameter - None if hyperparameters will be updated during training
@@ -3130,7 +3130,7 @@ class Type_2_GP_Emulator(GP_Emulator):
             The training data for the GP
         testing_data: Data
             The testing data for the GP
-        kernel: Kernel_enum
+        kernel: Kernel
             Determines which GP Kerenel to use
         lenscl: float or None
             Value of the lengthscale hyperparameter - None if hyperparameters will be updated during training
@@ -3384,7 +3384,7 @@ class Type_2_GP_Emulator(GP_Emulator):
         ----------
         data: Data
             Parameter sets you want to evaluate the sse and sse variance for
-        method: GPBO_Methods
+        method: GPBOMethod
             Contains data for methods
         exp_data: Data
             The experimental data of the class. Must contain exp_data.x_vals and exp_data.y_vals
@@ -3474,7 +3474,7 @@ class Type_2_GP_Emulator(GP_Emulator):
         ----------
         misc_data:
             Data parameter sets you want to evaluate the sse and sse variance for
-        method: GPBO_Methods
+        method: GPBOMethod
             Contains data for methods
         exp_data: Data
             The experimental data of the class. Must contain exp_data.x_vals and exp_data.y_vals
@@ -3494,8 +3494,8 @@ class Type_2_GP_Emulator(GP_Emulator):
             If any of the required parameters are missing or not of the correct type or value
         """
         assert isinstance(
-            method, GPBO_Methods
-        ), "method must be instance of GPBO_Methods class"
+            method, GPBOMethod
+        ), "method must be instance of GPBOMethod class"
         assert all(
             isinstance(var, Data) for var in [misc_data, exp_data]
         ), "misc_data and exp_data must be type Data"
@@ -3530,7 +3530,7 @@ class Type_2_GP_Emulator(GP_Emulator):
 
         Parameters
         ----------
-        method: GPBO_Methods
+        method: GPBOMethod
             Contains data for methods
         exp_data: Data
             The experimental data of the class. Must contain exp_data.x_vals and exp_data.y_vals
@@ -3546,8 +3546,8 @@ class Type_2_GP_Emulator(GP_Emulator):
         """
 
         assert isinstance(
-            method, GPBO_Methods
-        ), "method must be instance of GPBO_Methods class"
+            method, GPBOMethod
+        ), "method must be instance of GPBOMethod class"
         assert all(
             isinstance(var, Data) for var in [self.test_data, exp_data]
         ), "self.test_data and exp_data must be type Data"
@@ -3582,7 +3582,7 @@ class Type_2_GP_Emulator(GP_Emulator):
 
         Parameters
         ----------
-        method: GPBO_Methods
+        method: GPBOMethod
             Contains data for methods
         exp_data: Data
             The experimental data of the class. Must contain exp_data.x_vals and exp_data.y_vals
@@ -3602,8 +3602,8 @@ class Type_2_GP_Emulator(GP_Emulator):
             If any of the required parameters are missing or not of the correct type or value
         """
         assert isinstance(
-            method, GPBO_Methods
-        ), "method must be instance of GPBO_Methods class"
+            method, GPBOMethod
+        ), "method must be instance of GPBOMethod class"
         assert all(
             isinstance(var, Data) for var in [self.gp_val_data, exp_data]
         ), "self.gp_val_data and exp_data must be type Data"
@@ -3638,7 +3638,7 @@ class Type_2_GP_Emulator(GP_Emulator):
 
         Parameters
         ----------
-        method: GPBO_Methods
+        method: GPBOMethod
             Contains data for methods
         exp_data: Data
             The experimental data of the class. Must contain exp_data.x_vals and exp_data.y_vals
@@ -3653,8 +3653,8 @@ class Type_2_GP_Emulator(GP_Emulator):
             The sse (co)variance derived from the GP model's variance evaluated over all state points
         """
         assert isinstance(
-            method, GPBO_Methods
-        ), "method must be instance of GPBO_Methods class"
+            method, GPBOMethod
+        ), "method must be instance of GPBOMethod class"
         assert all(
             isinstance(var, Data) for var in [self.cand_data, exp_data]
         ), "self.cand_data and exp_data must be type Data"
@@ -3689,7 +3689,7 @@ class Type_2_GP_Emulator(GP_Emulator):
 
         Parameters
         ----------
-        method: GPBO_Methods
+        method: GPBOMethod
             Class containing method information
         exp_data: Data
             Experimental data. Must contain exp_data.x_vals, exp_data.theta_vals, and exp_data.y_vals
@@ -3711,8 +3711,8 @@ class Type_2_GP_Emulator(GP_Emulator):
             If any of the required parameters are missing or not of the correct type or value
         """
         assert isinstance(
-            method, GPBO_Methods
-        ), "method must be instance of GPBO_Methods class"
+            method, GPBOMethod
+        ), "method must be instance of GPBOMethod class"
         assert all(
             isinstance(var, Data) for var in [self.train_data, exp_data]
         ), "self.tain_data and exp_data must be type Data"
@@ -3879,8 +3879,8 @@ class Type_2_GP_Emulator(GP_Emulator):
             isinstance(best_error_metrics, tuple) and len(best_error_metrics) == 3
         ), "Error metric must be a tuple of length 3"
         assert isinstance(
-            method, GPBO_Methods
-        ), "method must be instance of GPBO_Methods"
+            method, GPBOMethod
+        ), "method must be instance of GPBOMethod"
         assert (
             6 >= method.method_name.value > 2
         ), "method must be Type 2. Hint: Must have method.method_name.value > 2"
@@ -3943,8 +3943,8 @@ class Type_2_GP_Emulator(GP_Emulator):
             isinstance(best_error_metrics, tuple) and len(best_error_metrics) == 3
         ), "Error metric must be a tuple of length 3"
         assert isinstance(
-            method, GPBO_Methods
-        ), "method must be instance of GPBO_Methods"
+            method, GPBOMethod
+        ), "method must be instance of GPBOMethod"
         assert (
             6 >= method.method_name.value > 2
         ), "method must be Type 2. Hint: Must have method.method_name.value > 2"
@@ -4001,8 +4001,8 @@ class Type_2_GP_Emulator(GP_Emulator):
             isinstance(best_error_metrics, tuple) and len(best_error_metrics) == 3
         ), "best_error_metrics must be tuple of length 3"
         assert isinstance(
-            method, GPBO_Methods
-        ), "method must be instance of GPBO_Methods"
+            method, GPBOMethod
+        ), "method must be instance of GPBOMethod"
         assert (
             6 >= method.method_name.value > 2
         ), "method must be Type 2. Hint: Must have method.method_name.value > 2"
@@ -4066,8 +4066,8 @@ class Type_2_GP_Emulator(GP_Emulator):
             isinstance(best_error_metrics, tuple) and len(best_error_metrics) == 3
         ), "best_error_metrics must be tuple of length 3"
         assert isinstance(
-            method, GPBO_Methods
-        ), "method must be instance of GPBO_Methods"
+            method, GPBOMethod
+        ), "method must be instance of GPBOMethod"
         assert (
             6 >= method.method_name.value > 2
         ), "method must be Type 2. Hint: Must have method.method_name.value > 2"
@@ -4383,7 +4383,7 @@ class Expected_Improvement:
 
         Parameters
         ----------
-        method: GPBO_Methods
+        method: GPBOMethod
             Fully defined methods class which determines which method will be used
 
         Returns
@@ -4402,7 +4402,7 @@ class Expected_Improvement:
         assert isinstance(
             self.best_error_x, np.ndarray
         ), "best_error_metrics[1] must be np.ndarray for type 2 ei calculations"
-        assert isinstance(method, GPBO_Methods), "method must be type GPBO_Methods"
+        assert isinstance(method, GPBOMethod), "method must be type GPBOMethod"
         # Num thetas = #gp mean pts/number of x_vals for Type 2
         num_thetas = int(len(self.gp_mean) / self.exp_data.get_num_x_vals())
         # Define n as the number of x values
@@ -5072,7 +5072,7 @@ class Exploration_Bias:
         ), "ep0, ep_curr, ep_inc, ep_f, best_error, and mean_of_var must be int, float, or None"
         assert (
             isinstance(ep_enum, Enum) == True
-        ), "ep_enum must be an Enum instance of Class Ep_enum"
+        ), "ep_enum must be an Enum instance of Class EpSchedule"
         assert (
             isinstance(improvement, bool) == True or improvement is None
         ), "improvement must be bool or None"
@@ -5383,7 +5383,7 @@ class GPBO_Driver:
         ----------
         cs_params: CaseStudyParameters
             Class containing the values associated with CaseStudyParameters
-        method: GPBO_Methods
+        method: GPBOMethod
             Class containing GPBO method information
         simulator: Simulator
             Class containing values of simulation parameters
@@ -5401,7 +5401,7 @@ class GPBO_Driver:
             Class containing gp_emulator data (set after training)
         ep_bias: Exploration_Bias class
             Class containing exploration parameter info
-        gen_meth_theta: Gen_meth_enum or None
+        gen_meth_theta: GenMethod or None
             The method by which simulation data is generated. For heat map making
 
         Raises
@@ -5413,8 +5413,8 @@ class GPBO_Driver:
             cs_params, CaseStudyParameters
         ), "cs_params must be instance of CaseStudyParameters"
         assert isinstance(
-            method, GPBO_Methods
-        ), "method must be instance of GPBO_Methods"
+            method, GPBOMethod
+        ), "method must be instance of GPBOMethod"
         assert isinstance(
             simulator, Simulator
         ), "simulator must be instance of Simulator"
@@ -5435,8 +5435,8 @@ class GPBO_Driver:
             ep_bias, Exploration_Bias
         ), "ep_bias must be instance of Exploration_Bias"
         assert isinstance(
-            gen_meth_theta, Gen_meth_enum
-        ), "gen_meth_theta must be instance of Gen_meth_enum"
+            gen_meth_theta, GenMethod
+        ), "gen_meth_theta must be instance of GenMethod"
 
         # Constructor method
         self.cs_params = cs_params
@@ -5656,7 +5656,7 @@ class GPBO_Driver:
 
         # Note - Use Sparse grid EI for approximations
         # Evaluate EI using Sparse Grid or EI (This is relatively quick)
-        method_3 = GPBO_Methods(Method_name_enum(3))
+        method_3 = GPBOMethod(MethodName(3))
         sp_data_ei, iter_max_ei_terms = self.gp_emulator.eval_ei_misc(
             sp_data, self.exp_data, self.ep_bias, best_error_metrics, method_3
         )
@@ -5952,8 +5952,8 @@ class GPBO_Driver:
             self.gp_emulator.gp_sim_data, Data
         ), "self.gp_emulator.gp_sim_data must be an instance of Data!"
         assert isinstance(
-            self.gen_meth_theta, Gen_meth_enum
-        ), "self.gen_meth_theta must be instance of Gen_meth_enum"
+            self.gen_meth_theta, GenMethod
+        ), "self.gen_meth_theta must be instance of GenMethod"
         assert isinstance(
             self.exp_data.x_vals, (np.ndarray)
         ), "self.exp_data.x_vals must be np.ndarray"

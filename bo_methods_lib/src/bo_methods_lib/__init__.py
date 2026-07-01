@@ -8,13 +8,13 @@ the ``analysis`` optional dependency group). They will be decoupled in a later p
 
 from .GPBO_Classes_New import (
     # enums
-    Method_name_enum,
-    Kernel_enum,
-    Gen_meth_enum,
-    Obj_enum,
-    Ep_enum,
+    MethodName,
+    Kernel,
+    GenMethod,
+    Objective,
+    EpSchedule,
     # core classes
-    GPBO_Methods,
+    GPBOMethod,
     CaseStudyParameters,
     Simulator,
     Data,
@@ -38,12 +38,12 @@ except Exception:  # editable/source checkout without a built version file
     __version__ = "0.0.0+unknown"
 
 __all__ = [
-    "Method_name_enum",
-    "Kernel_enum",
-    "Gen_meth_enum",
-    "Obj_enum",
-    "Ep_enum",
-    "GPBO_Methods",
+    "MethodName",
+    "Kernel",
+    "GenMethod",
+    "Objective",
+    "EpSchedule",
+    "GPBOMethod",
     "CaseStudyParameters",
     "Simulator",
     "Data",

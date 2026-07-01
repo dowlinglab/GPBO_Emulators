@@ -20,8 +20,8 @@ warnings.simplefilter("ignore")
 
 import numpy as np
 from bo_methods_lib.GPBO_Classes_New import (
-    Method_name_enum, Ep_enum, Kernel_enum, Gen_meth_enum,
-    GPBO_Methods, Exploration_Bias, CaseStudyParameters, GPBO_Driver,
+    MethodName, EpSchedule, Kernel, GenMethod,
+    GPBOMethod, Exploration_Bias, CaseStudyParameters, GPBO_Driver,
 )
 from bo_methods_lib.GPBO_Class_fxns import (
     simulator_helper_test_fxns, get_cs_class_from_val,
@@ -55,11 +55,11 @@ SIM_SEED, RUN_SEED = 1, 1
 
 
 def run_one(cs_val, meth_val, iters, runs):
-    method = GPBO_Methods(Method_name_enum(meth_val))
-    ep_enum = Ep_enum(EP_ENUM_VAL)
-    kernel = Kernel_enum(KERNEL_ENUM_VAL)
-    gen_meth_theta = Gen_meth_enum(GEN_METH_THETA_I)
-    gen_meth_x = Gen_meth_enum(GEN_METH_X_I)
+    method = GPBOMethod(MethodName(meth_val))
+    ep_enum = EpSchedule(EP_ENUM_VAL)
+    kernel = Kernel(KERNEL_ENUM_VAL)
+    gen_meth_theta = GenMethod(GEN_METH_THETA_I)
+    gen_meth_x = GenMethod(GEN_METH_X_I)
     num_x_data = NUM_X_DATA[cs_val]
     x_vals = X_VALS.get(cs_val, None)
 

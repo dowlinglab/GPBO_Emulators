@@ -37,8 +37,8 @@ def apply_patch(kind):
 
 def run_once(cs_val, meth_val, iters, runs):
     from bo_methods_lib.GPBO_Classes_New import (
-        Method_name_enum, Ep_enum, Kernel_enum, Gen_meth_enum,
-        GPBO_Methods, Exploration_Bias, CaseStudyParameters, GPBO_Driver,
+        MethodName, EpSchedule, Kernel, GenMethod,
+        GPBOMethod, Exploration_Bias, CaseStudyParameters, GPBO_Driver,
     )
     from bo_methods_lib.GPBO_Class_fxns import (
         simulator_helper_test_fxns, get_cs_class_from_val,
@@ -48,9 +48,9 @@ def run_once(cs_val, meth_val, iters, runs):
         17: np.array([0.0087,0.0269,0.0568,0.1556,0.2749,0.4449,0.661,0.8096,0.9309,0.9578]),
     }
     NUM_X = {1:5,2:5,3:5,10:5,11:10,12:10,13:10,14:5,15:10,16:10,17:10}
-    method = GPBO_Methods(Method_name_enum(meth_val))
-    kernel = Kernel_enum(1); ep_enum = Ep_enum(1)
-    gmt, gmx = Gen_meth_enum(1), Gen_meth_enum(2)
+    method = GPBOMethod(MethodName(meth_val))
+    kernel = Kernel(1); ep_enum = EpSchedule(1)
+    gmt, gmx = GenMethod(1), GenMethod(2)
     nx = NUM_X[cs_val]; xv = X_VALS.get(cs_val)
     sim = simulator_helper_test_fxns(cs_val, 0, None, 1)
     exp = sim.gen_exp_data(nx, gmx, xv, 0.01)

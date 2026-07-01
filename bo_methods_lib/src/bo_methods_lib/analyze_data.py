@@ -473,7 +473,7 @@ class General_Analysis:
             df_run = results[run].results_df
             # Add the EP enum value as a column
             col_vals = job.sp.ep_enum_val
-            df_run["EP Method Val"] = Ep_enum(int(col_vals)).name
+            df_run["EP Method Val"] = EpSchedule(int(col_vals)).name
             # Set index as the first run in the job's run number + the run we're at in the job
             df_run["index"] = int(job.sp.bo_run_num + run)
             df_run["Job ID"] = job.id
@@ -1018,7 +1018,7 @@ class General_Analysis:
                 with open(job.fn("signac_statepoint.json"), "r") as json_file:
                     # Load the JSON data
                     sp_data = json.load(json_file)
-                method = GPBO_Methods(Method_name_enum(sp_data["meth_name_val"]))
+                method = GPBOMethod(MethodName(sp_data["meth_name_val"]))
                 # Open the smallest data file and pull the smallest sse_val from the training data
                 results_GPs = open_file_helper(smallest_file)
                 results = open_file_helper(job.fn("BO_Results.gz"))
@@ -1375,14 +1375,14 @@ class General_Analysis:
         -------
         cs_params: CaseStudyParameters
             The case study parameters
-        method: GPBO_Methods
+        method: GPBOMethod
             The method used
-        gen_meth_theta: Gen_meth_enum
+        gen_meth_theta: GenMethod
             The method used to generate theta values
-        ep_enum: Ep_enum
+        ep_enum: EpSchedule
             The method used to generate exploration bias values
         """
-        method = GPBO_Methods(Method_name_enum(sp_data["meth_name_val"]))
+        method = GPBOMethod(MethodName(sp_data["meth_name_val"]))
         cs_name = (
             get_cs_class_from_val(sp_data["cs_name_val"]).name
             if "cs_name_val" in sp_data
@@ -1391,7 +1391,7 @@ class General_Analysis:
         ep0 = sp_data["ep0"]
         sep_fact = sp_data["sep_fact"]
         normalize = sp_data["normalize"]
-        kernel = Kernel_enum(sp_data["kernel_enum_val"])
+        kernel = Kernel(sp_data["kernel_enum_val"])
         lenscl = sp_data["lenscl"]
         outputscl = sp_data["outputscl"]
         retrain_GP = sp_data["retrain_GP"]
@@ -1404,8 +1404,8 @@ class General_Analysis:
         seed = sp_data["seed"]
         obj_tol = sp_data["obj_tol"]
         ei_tol = sp_data["ei_tol"]
-        gen_meth_theta = Gen_meth_enum(sp_data["gen_meth_theta"])
-        ep_enum = Ep_enum(sp_data["ep_enum_val"])
+        gen_meth_theta = GenMethod(sp_data["gen_meth_theta"])
+        ep_enum = EpSchedule(sp_data["ep_enum_val"])
 
         cs_params = CaseStudyParameters(
             cs_name,
@@ -1478,8 +1478,8 @@ class General_Analysis:
         bo_run_num_int = sp_data["bo_run_num"]
         run_idx = run_num - bo_run_num_int
         meth_name_val = sp_data["meth_name_val"]
-        meth_name = Method_name_enum(meth_name_val)
-        method = GPBO_Methods(meth_name)
+        meth_name = MethodName(meth_name_val)
+        method = GPBOMethod(meth_name)
 
         # Otherwise Generate it
         if self.save_csv or not found_data1:
@@ -1514,8 +1514,8 @@ class General_Analysis:
                 test_data_sim = simulator.gen_sim_data(
                     10,
                     use_x,
-                    Gen_meth_enum(1),
-                    Gen_meth_enum(2),
+                    GenMethod(1),
+                    GenMethod(2),
                     1.0,
                     simulator.val_seed,
                     False,
@@ -2990,9 +2990,9 @@ class LS_Analysis(General_Analysis):
             self.num_x = self.cs_x_dict[cs_name_dict]
 
             if self.criteria_dict["cs_name_val"] in [2, 3, 10, 14]:
-                gen_meth_en_theta = Gen_meth_enum(2)
+                gen_meth_en_theta = GenMethod(2)
             else:
-                gen_meth_en_theta = Gen_meth_enum(1)
+                gen_meth_en_theta = GenMethod(1)
 
             if self.criteria_dict["cs_name_val"] in [16]:
                 x_vals = np.array(
@@ -3842,9 +3842,9 @@ class Deriv_Free_Anlys(General_Analysis):
             self.num_x = self.cs_x_dict[cs_name_dict]
 
             if self.criteria_dict["cs_name_val"] in [2, 3, 10, 14]:
-                gen_meth_en_theta = Gen_meth_enum(2)
+                gen_meth_en_theta = GenMethod(2)
             else:
-                gen_meth_en_theta = Gen_meth_enum(1)
+                gen_meth_en_theta = GenMethod(1)
 
             if self.criteria_dict["cs_name_val"] in [16]:
                 x_vals = np.array(
