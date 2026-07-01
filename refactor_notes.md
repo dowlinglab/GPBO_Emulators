@@ -411,6 +411,18 @@ written against the new design; the old (retired) tests are not restored.
 - **Inc 9** ✅ (commit `413b4ae`) Data dimension getters → `@property`: `get_num_theta`→`n_theta`,
   `get_dim_theta`→`theta_dim`, `get_num_x_vals`→`n_x`, `get_dim_x_vals`→`x_dim` (30 call sites,
   parens dropped, across GPBO_Classes_New + analyze_data). Gate 9/9; net 5/5.
+- **Inc 11** ✅ collapse the emulator `eval_*` sprawl into unified methods with a `target`/`data`
+  argument (each sub-step golden-gated + net 5/5; bodies byte-identical to the old per-variant code):
+  - **11a** (`961cf83`) `eval_gp_mean_var_{test,val,cand,misc}` → `predict(target=None, data=None,
+    featurized_data=None, covar=False)` (GPEmulator base).
+  - **11b** (`7e20151`) `eval_gp_sse_var_*` → `predict_sse(...)` per class (ObjectiveGP: no method/exp;
+    EmulatorGP adds `method, exp_data` — signatures stay divergent, driver dispatches on is_emulator).
+  - **11c** (`6687080`) `eval_ei_*` → `expected_improvement(...)` per class (EmulatorGP adds
+    `method, sg_mc_samples` + sparse/MC single-covariance guard). Driver's positional `ei_args` tuple
+    → kwargs dict `expected_improvement(**ei_args)`. Verified the save_data=True `**ei_args` path
+    separately (golden configs use save_data=False so the gate skips it).
+  - **11d** (pending-commit) 3-step GP init → `fit()` (renamed `train_gp`→`fit`; the driver's only GP
+    entry point. `set_gp_model`/`set_gp_model_data` remain internal helpers — could be privatized later).
 - **Inc 10** ✅ (commit `71d9101`) `GPBOMethod` accessors → properties: `get_emulator`+`self.emulator`
   →`is_emulator`; `get_name_long`+`self.report_name`→`report_name`; `get_sparse_mc`+`self.sparse_grid`/
   `self.mc`→`uses_sparse_grid`/`uses_monte_carlo`. `__init__` now stores only `method_name`+`log_scaled`;
@@ -472,23 +484,26 @@ gp_heat_map_data`, `get_study_data_signac→get_run_dataframe`. Module fns:
 4. **`General_Analysis` → `ResultsAnalyzer`.**
 
 ### Next increments (design Qs resolved), each golden-gated
-DONE: method renames → analysis-layer net → analysis-method renames → `MethodName` members + drop
-`Objective` → `BOConfig` dataclass → `CalibrationProblem` dataclass (7a) → migrate call sites +
-"bring your own model" example (7b). **Remaining:** wire the real-calibration execution path (filed
-as a task — Simulator/driver to accept user `experimental_data` with `theta_ref=None`) →
-**collapse the emulator `eval_*` sprawl** — `set_gp_model_data`+`set_gp_model`+`train_gp`→`fit()`;
-`eval_gp_mean_var_{test,val,misc,cand}`→`predict(target)`; `eval_gp_sse_var_*`→`predict_sse(target)`;
-`eval_ei_*`→`expected_improvement(target)`; then `ExpectedImprovement` strategy-at-construction (drop
-`type_1`/`type_2`) — the biggest/riskiest structural pass, rewires the driver's call sites → `Data`
-typed split → module split (do the DEFERRED DataFrame column-string renames here, in `results.py`) →
-`BODriver` decomposition → GP-diagnostics API (old fn kept:
-`get_cs_class_from_val`,
-`simulator_helper_test_fxns→make_case_study_simulator`) → property/collapse renames on the emulators
-(`get_num_theta→n_theta` etc.; 3-step init→`fit()`; `eval_*→predict()/predict_sse()/
-expected_improvement()`; `ExpectedImprovement` strategy-at-construction) → `Data` typed split (alias
-shim) → **module split (extract `results.py` → do the deferred DataFrame column-string renames here
-with named constants; update `capture_*.final_best`)** → `BODriver` decomposition → GP-diagnostics
-API → package/`paper` split (Phase 7).
+DONE (all golden-gated): method renames → analysis-layer net → analysis-method renames →
+`MethodName` members + drop `Objective` → `BOConfig` dataclass → `CalibrationProblem` (7a) + call-site
+migration (7b) → emulator class renames `ObjectiveGP`/`EmulatorGP` (8) → Data dim properties
+`n_theta`/`theta_dim`/`n_x`/`x_dim` (9) → `GPBOMethod` property accessors `is_emulator`/`report_name`/
+`uses_sparse_grid`/`uses_monte_carlo` (10) → emulator `eval_*` collapse → `predict`/`predict_sse`/
+`expected_improvement` (11a-c) + 3-step init → `fit()` (11d).
+
+**Remaining:**
+1. `ExpectedImprovement` strategy-at-construction (drop `type_1`/`type_2`).
+2. `Data` typed split (riskiest — do behind a `Data` alias shim; design Q3).
+3. **module split** of the monolith into `enums/methods/config/data/simulator/emulators/acquisition/
+   exploration/driver/results.py` (+ rename modules `GPBO_Class_fxns→case_studies`,
+   `analyze_data→analysis`, `GPBO_Classes_plotters→plotting`). **Do the DEFERRED DataFrame
+   column-string renames here** (in `results.py`, with named constants; update `capture_*.final_best`).
+4. `BODriver` decomposition (slim orchestrator + `AcquisitionOptimizer` + `ResultStore`).
+5. GP-diagnostics API (`diagnostics.py`: fit-report + parity plot on the redesigned emulator).
+6. Wire the real-calibration execution path (filed as a separate task).
+7. Phases 5 (tests) / 6 (docs) / 7 (clean repo + package/`paper` split).
+(Back-compat shims kept with `TODO(refactor): remove`: `get_cs_class_from_val`,
+`simulator_helper_test_fxns`; internal helpers `set_gp_model`/`set_gp_model_data` could be privatized.)
 
 ### Current design problems (from the map)
 - **`GPBO_Driver` is a god-class** (~1400 lines) bundling 8+ responsibilities: data prep, emulator

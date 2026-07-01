@@ -1374,7 +1374,7 @@ class GPEmulator:
     set_gp_model_data(): Sets training data for the GP model data
     __init_hyper_parameters(retrain_count): Initializes hyperparameters for the GP model
     set_gp_model(retrain_count): Builds the GP model
-    train_gp(): Trains the GP model
+    fit(): Trains the GP model
     __eval_gp_mean_var(data): Evaluates the mean and variance of the GP model
     predict(target=None, data=None, featurized_data=None, covar=False): Evaluates the GP mean and (co)variance for a data set
     """
@@ -1882,7 +1882,7 @@ class GPEmulator:
 
         return gp_model
 
-    def train_gp(self):
+    def fit(self):
         """
         Trains the GP with restarts given training data.
 
@@ -5307,7 +5307,7 @@ class GPBODriver:
         time_start = time.time()
 
         # Train GP model (this step updates the model to a trained model)
-        self.gp_emulator.train_gp()
+        self.gp_emulator.fit()
 
         # Calcuate best error
         best_err_data, best_error_metrics = self.__get_best_error()
