@@ -666,7 +666,7 @@ class Simulator:
         # Define an array to store y values in
         y_data = []
         # Get number of points
-        len_points = data.get_num_theta()
+        len_points = data.n_theta
         # Loop over all theta values
         for i in range(len_points):
             # Create model coefficient from true space substituting in the values of param_space at the correct indeces
@@ -1017,8 +1017,8 @@ class Simulator:
             raise ValueError("y_to_sse must be bool")
 
         # Find length of theta and x in data arrays
-        len_theta = sim_data.get_num_theta()
-        len_x = exp_data.get_num_x_vals()
+        len_theta = sim_data.n_theta
+        len_x = exp_data.n_x
 
         # Q: For this dataset does it make more sense to have all theta and x values or just the unique thetas and x values?
         # A: Just the unique ones. No need to store extra data if we won't use it and it will be saved somewhere else regardless
@@ -1078,10 +1078,10 @@ class Data:
     __vector_to_1D_array(array): Turns arrays that are shape (n,) into (n, 1) arrays
     get_unique_theta(): Defines the unique parameter sets from self.theta_vals
     get_unique_x(): Defines the unique state point data from self.x_vals
-    get_num_theta(): Defines the total number of parameter sets (self.theta_vals)
-    get_dim_theta(): Defines the total dimensions of the parameter sets (self.theta_vals)
-    get_num_x_vals(): Defines the total number of state points (self.x_vals)
-    get_dim_x_vals(): Defines the total dimensions of the state points (self.x_vals)
+    n_theta (property): Defines the total number of parameter sets (self.theta_vals)
+    theta_dim (property): Defines the total dimensions of the parameter sets (self.theta_vals)
+    n_x (property): Defines the total number of state points (self.x_vals)
+    x_dim (property): Defines the total dimensions of the state points (self.x_vals)
     train_test_idx_split(): Splits data into training and testing data
     """
 
@@ -1235,7 +1235,8 @@ class Data:
         unique_x_vals = self.__get_unique(self.x_vals)
         return unique_x_vals
 
-    def get_num_theta(self):
+    @property
+    def n_theta(self):
         """
         Defines the total number of parameter sets (self.theta_vals)
 
@@ -1254,7 +1255,8 @@ class Data:
 
         return num_theta_data
 
-    def get_dim_theta(self):
+    @property
+    def theta_dim(self):
         """
         Defines the total dimensions of the parameter sets (self.theta_vals)
 
@@ -1278,7 +1280,8 @@ class Data:
 
         return dim_theta_data
 
-    def get_num_x_vals(self):
+    @property
+    def n_x(self):
         """
         Defines the total number of state point data (self.x_vals)
 
@@ -1298,7 +1301,8 @@ class Data:
 
         return num_x_data
 
-    def get_dim_x_vals(self):
+    @property
+    def x_dim(self):
         """
         Defines the total dimensions of state point data (self.x_vals)
 
@@ -1543,7 +1547,7 @@ class GPEmulator:
             self.gp_sim_data, Data
         ), "self.gp_sim_data must be instance of Data class"
         # Number of available gp data determined by number of sim data
-        num_gp_data = int(self.gp_sim_data.get_num_theta())
+        num_gp_data = int(self.gp_sim_data.n_theta)
 
         return num_gp_data
 
@@ -2355,7 +2359,7 @@ class ObjectiveGP(GPEmulator):
         ), "self.gp_sim_data.theta_vals must exist!"
 
         # Just use number of theta dimensions for Type 1
-        dim_gp_data = self.gp_sim_data.get_dim_theta()
+        dim_gp_data = self.gp_sim_data.theta_dim
 
         return dim_gp_data
 
@@ -3115,7 +3119,7 @@ class EmulatorGP(GPEmulator):
 
         # Number of theta dimensions + number of x dimensions
         dim_gp_data = int(
-            self.gp_sim_data.get_dim_x_vals() + self.gp_sim_data.get_dim_theta()
+            self.gp_sim_data.x_dim + self.gp_sim_data.theta_dim
         )
 
         return dim_gp_data
@@ -3310,7 +3314,7 @@ class EmulatorGP(GPEmulator):
         assert isinstance(covar, bool), "covar must be bool!"
 
         # Find length of theta and number of unique x in data arrays
-        len_theta = data.get_num_theta()
+        len_theta = data.n_theta
         len_x = len(data.get_unique_x())
         # Infer number of thetas
         num_uniq_theta = int(len_theta / len_x)
@@ -3632,7 +3636,7 @@ class EmulatorGP(GPEmulator):
         ), "exp_data.x_vals and exp_data.y_vals must exist!"
 
         # Find length of theta and x in data arrays
-        len_theta = self.train_data.get_num_theta()
+        len_theta = self.train_data.n_theta
         len_x = len(self.train_data.get_unique_x())
 
         # #Reshape y_sim into n_theta rows x n_x columns
@@ -4303,9 +4307,9 @@ class ExpectedImprovement:
         ), "best_error_metrics[1] must be np.ndarray for type 2 ei calculations"
         assert isinstance(method, GPBOMethod), "method must be type GPBOMethod"
         # Num thetas = #gp mean pts/number of x_vals for Type 2
-        num_thetas = int(len(self.gp_mean) / self.exp_data.get_num_x_vals())
+        num_thetas = int(len(self.gp_mean) / self.exp_data.n_x)
         # Define n as the number of x values
-        n = self.exp_data.get_num_x_vals()
+        n = self.exp_data.n_x
         # Initialize array of eis for eacch theta
         ei = np.zeros(num_thetas)
 
@@ -5390,7 +5394,7 @@ class GPBODriver:
         if self.method.emulator == False:
             all_gp_data = self.sim_sse_data
             all_val_data = self.val_sse_data
-            k = np.maximum(self.exp_data.get_num_x_vals() - 1, 1)
+            k = np.maximum(self.exp_data.n_x - 1, 1)
             # If using objective sse use var of a chi^2 distribution (2k)
             if not self.method.log_scaled and self.simulator.noise_std is not None:
                 noise_scl_fact = np.sqrt(2 * k)
@@ -5727,7 +5731,7 @@ class GPBODriver:
                 candidate_theta_vals = theta.reshape(1, -1)
             else:
                 candidate_theta_vals = np.repeat(
-                    theta.reshape(1, -1), self.exp_data.get_num_x_vals(), axis=0
+                    theta.reshape(1, -1), self.exp_data.n_x, axis=0
                 )
 
             candidate.theta_vals = candidate_theta_vals
@@ -5872,7 +5876,7 @@ class GPBODriver:
 
         # Set x_vals
         norm_x_vals = self.exp_data.x_vals
-        num_x = self.exp_data.get_num_x_vals()
+        num_x = self.exp_data.n_x
 
         # If no number of points is set, use the length of the unique simulation thetas
         if n_points_set == None:
@@ -5901,7 +5905,7 @@ class GPBODriver:
         # The meshgrid of parameter values created below is symmetric, therefore, x is repeated by n_points**2 for a 2D meshgrid
         repeat_x = n_points**2  # Square because only 2 values at a time change
         x_vals = np.vstack([norm_x_vals] * repeat_x)
-        repeat_theta = self.exp_data.get_num_x_vals()
+        repeat_theta = self.exp_data.n_x
 
         # Loop over all possible theta combinations of 2
         for i in range(len(mesh_combos)):
@@ -6017,7 +6021,7 @@ class GPBODriver:
         # Repeat the theta best array once for each x value
         # Need to repeat theta_best such that it can be evaluated at every x value in exp_data using simulator.evaluate_model
         theta_arr_repeated = np.repeat(
-            theta_array.reshape(1, -1), self.exp_data.get_num_x_vals(), axis=0
+            theta_array.reshape(1, -1), self.exp_data.n_x, axis=0
         )
         # Add instance of Data class to theta_best
         theta_arr_data = Data(
@@ -6228,7 +6232,7 @@ class GPBODriver:
             "MSE Obj Act",
             "Time/Iter",
         ]
-        num_exp_x = self.exp_data.get_num_x_vals()
+        num_exp_x = self.exp_data.n_x
         # Return SSE and not log(SSE) for 'Min Obj', 'Min Obj Act', 'Min Obj GP' when calculating MSE
         MSE_acq_obj_act = (
             np.exp(opt_acq_sim) / num_exp_x
@@ -6613,7 +6617,7 @@ class GPBODriver:
             "Method Name Enum Value": self.method.method_name.value,
             "Case Study Name": self.cs_params.cs_name,
             "Number of Parameters": len(self.simulator.theta_true_names),
-            "Number of State Points": self.exp_data.get_num_x_vals(),
+            "Number of State Points": self.exp_data.n_x,
             "Exploration Bias Method Value": self.ep_bias.ep_enum.value,
             "Separation Factor": self.cs_params.sep_fact,
             "Normalize": self.cs_params.normalize,

@@ -460,7 +460,7 @@ class General_Analysis:
 
         # Find number of workflow restarts in that job
         tot_runs = results[0].configuration["Number of Workflow Restarts"]
-        num_x_exp = results[0].exp_data_class.get_num_x_vals()
+        num_x_exp = results[0].exp_data_class.n_x
         # get theta_true from 1st run since it never changes within a case study
         theta_true = results[0].simulator_class.theta_true
         theta_true_names = results[0].simulator_class.theta_true_names
@@ -1506,8 +1506,8 @@ class General_Analysis:
             if gp_object.test_data is None or len(gp_object.test_data.theta_vals) == 0:
                 # Generate testing data if it doesn't exist
                 # Get 10 num_theta points for testing
-                num_x = exp_data.get_num_x_vals()
-                dim_x = exp_data.get_dim_x_vals()
+                num_x = exp_data.n_x
+                dim_x = exp_data.x_dim
                 use_x = int(num_x ** (1 / dim_x))
                 # Make Data (For multi vs 1D X data)
                 # For conventional methods, must use same x for testing data as exp values to get same results
@@ -1691,7 +1691,7 @@ class General_Analysis:
             )
 
             # Get specific heat map data or generate it
-            num_x = exp_data.get_num_x_vals()
+            num_x = exp_data.n_x
             n_points_set = len(driver.gp_emulator.gp_sim_data.get_unique_theta())
             if num_x * n_points_set**2 >= 5000:
                 n_points_set = int(np.sqrt(5000 / num_x))
@@ -1747,13 +1747,13 @@ class General_Analysis:
             # If the emulator is a conventional method, create heat map data in emulator form to calculate y_vals
             if not method.emulator:
                 # Make surrogate heat map data for full theta and x grid to calculate y_vals
-                n_points = int(np.sqrt(heat_map_data_org.get_num_theta()))
+                n_points = int(np.sqrt(heat_map_data_org.n_theta))
                 repeat_x = n_points**2  # Square because only 2 values at a time change
                 x_vals = np.vstack(
                     [exp_data.x_vals] * repeat_x
                 )  # Repeat x_vals n_points**2 number of times
                 repeat_theta = (
-                    exp_data.get_num_x_vals()
+                    exp_data.n_x
                 )  # Repeat theta len(x) number of times
                 theta_vals = np.repeat(
                     heat_map_data_org.theta_vals, repeat_theta, axis=0
@@ -1829,7 +1829,7 @@ class General_Analysis:
                     # Create feature data for candidate point
                     theta = heat_map_sse_data.theta_vals[t_val]
                     candidate_theta_vals = np.repeat(
-                        theta.reshape(1, -1), exp_data.get_num_x_vals(), axis=0
+                        theta.reshape(1, -1), exp_data.n_x, axis=0
                     )
                     candidate = Data(
                         None,
@@ -2837,7 +2837,7 @@ class LS_Analysis(General_Analysis):
         # Repeat the theta best array once for each x value
         # Need to repeat theta_best such that it can be evaluated at every x value in exp_data using simulator.evaluate_model
         t_guess_repeat = np.repeat(
-            theta_guess.reshape(1, -1), exp_data.get_num_x_vals(), axis=0
+            theta_guess.reshape(1, -1), exp_data.n_x, axis=0
         )
         # Add instance of Data class to theta_best
         theta_guess_data = Data(
@@ -3097,7 +3097,7 @@ class LS_Analysis(General_Analysis):
             simulator, exp_data, tot_runs_cs, ftol = self.__get_simulator_exp_data()
 
             num_restarts = tot_runs_cs if tot_runs is None else tot_runs
-            len_x = exp_data.get_num_x_vals()
+            len_x = exp_data.n_x
 
             # Set seed
             # np.random.seed(self.seed)
@@ -3696,7 +3696,7 @@ class Deriv_Free_Anlys(General_Analysis):
         # Repeat the theta best array once for each x value
         # Need to repeat theta_best such that it can be evaluated at every x value in exp_data using simulator.evaluate_model
         t_guess_repeat = np.repeat(
-            theta_guess.reshape(1, -1), exp_data.get_num_x_vals(), axis=0
+            theta_guess.reshape(1, -1), exp_data.n_x, axis=0
         )
         # Add instance of Data class to theta_best
         theta_guess_data = Data(
@@ -3947,7 +3947,7 @@ class Deriv_Free_Anlys(General_Analysis):
             simulator, exp_data, tot_runs_cs, ftol = self.__get_simulator_exp_data()
 
             num_restarts = tot_runs_cs if tot_runs is None else tot_runs
-            len_x = exp_data.get_num_x_vals()
+            len_x = exp_data.n_x
 
             # Set seed
             # np.random.seed(self.seed)
@@ -4031,7 +4031,7 @@ class Deriv_Free_Anlys(General_Analysis):
                         num_parents_mating=self.num_parents_mating,
                         sol_per_pop=self.sol_per_pop,
                         gene_space=gene_space,
-                        num_genes=self.exp_data.get_dim_theta(),
+                        num_genes=self.exp_data.theta_dim,
                         fitness_func=self.__pygad_func,
                         random_seed=self.simulator.sim_seed + i,
                         stop_criteria=[sat_str],
