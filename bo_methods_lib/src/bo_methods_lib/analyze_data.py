@@ -1531,7 +1531,7 @@ class General_Analysis:
                     gp_object.test_data
                 )
                 gp_object.test_data.gp_mean, gp_object.test_data.gp_var = (
-                    gp_object.eval_gp_mean_var_test()
+                    gp_object.predict(target="test")
                 )
 
             test_data_obj = gp_object.test_data
@@ -1722,8 +1722,8 @@ class General_Analysis:
             # Calculate GP mean and var for heat map data
             featurized_hm_data = gp_emulator.featurize_data(heat_map_data_org)
             try:
-                hm_org_mean, hm_org_var = gp_emulator.eval_gp_mean_var_misc(
-                    heat_map_data_org, featurized_hm_data
+                hm_org_mean, hm_org_var = gp_emulator.predict(
+                    data=heat_map_data_org, featurized_data=featurized_hm_data
                 )
             except:
                 print(n_points_set)
@@ -1851,7 +1851,7 @@ class General_Analysis:
                         gp_emulator.cand_data
                     )
                     # Evaluate GP mean/ stdev at theta
-                    cand_mean, cand_var = gp_emulator.eval_gp_mean_var_cand()
+                    cand_mean, cand_var = gp_emulator.predict(target="cand")
                     # For Type 2 GP, the sse and sse_var are calculated from the gp_mean, gp_var, and experimental data
                     cand_sse_mean, cand_sse_var = gp_emulator.eval_gp_sse_var_cand(
                         method, exp_data

@@ -1376,10 +1376,7 @@ class GPEmulator:
     set_gp_model(retrain_count): Builds the GP model
     train_gp(): Trains the GP model
     __eval_gp_mean_var(data): Evaluates the mean and variance of the GP model
-    eval_gp_mean_var_misc(misc_data, featurized_misc_data, covar=False): Evaluates the mean and variance of the GP model for miscellaneaous data
-    eval_gp_mean_var_test(covar=False): Evaluates the mean and variance of the GP model for testing data
-    eval_gp_mean_var_val(covar=False): Evaluates the mean and variance of the GP model for validation data
-    eval_gp_mean_var_cand(covar=False): Evaluates the mean and variance of the GP model for candidate data
+    predict(target=None, data=None, featurized_data=None, covar=False): Evaluates the GP mean and (co)variance for a data set
     """
 
     # Class variables and attributes
@@ -2001,223 +1998,63 @@ class GPEmulator:
 
         return gp_mean, gp_var, gp_covar
 
-    def eval_gp_mean_var_misc(self, misc_data, featurized_misc_data, covar=False):
+    def predict(self, target=None, data=None, featurized_data=None, covar=False):
         """
-        Evaluate the GP mean and variance for a heat map set
+        Evaluate the GP posterior mean and (co)variance and store them on the data.
+
+        Collapses the former eval_gp_mean_var_{test,val,cand,misc}. Choose a built-in
+        `target` ("test", "val", or "cand") to evaluate the emulator's own split, or pass
+        an arbitrary `data` (a Data instance) -- e.g. a heat-map / diagnostic set -- with
+        an optional pre-featurized `featurized_data` (computed via featurize_data() if omitted).
 
         Parameters
-        -----------
-        misc_data: Data
-            Data to evaluate gp mean and variance for. Must contain data.theta_vals and data.x_vals
-        featurized_misc_data: np.ndarray
-            Featurized data to evaluate. Hint: Run featurize_data() to generate
-        covar: bool, default False
-            Determines whether covariance (True) or variance (False) of sse is returned with the gp mean
+        ----------
+        target : {"test", "val", "cand"} or None
+            Which built-in data split to evaluate. None => use `data`.
+        data : Data or None
+            The data to evaluate when `target` is None.
+        featurized_data : np.ndarray or None
+            Pre-featurized form of `data`; computed via featurize_data(data) if None.
+        covar : bool, default False
+            Return the full covariance (True) or the marginal variance (False).
 
         Returns
         -------
-        misc_gp_mean: np.ndarray
-            GP mean prediction for the data set
-        misc_var_return: np.ndarray
-            GP (co)variance prediction for the data set
-
-        Raises
-        ------
-        AssertionError
-            If any of the inputs are not of the correct type or value
+        gp_mean : np.ndarray
+        var_return : np.ndarray
+            Variance (covar=False) or covariance (covar=True).
 
         Notes
-        ------
-        Populates misc_data.gp_mean and misc_data.gp_var with the GP mean and variance
-        Also calculates the gp covariance matrix for the misc. data as a class object stored in misc_data.gp_covar
+        -----
+        Populates data.gp_mean, data.gp_var, and data.gp_covar.
         """
+        if target == "test":
+            data, featurized_data = self.test_data, self.feature_test_data
+        elif target == "val":
+            data, featurized_data = self.gp_val_data, self.feature_val_data
+        elif target == "cand":
+            data, featurized_data = self.cand_data, self.feature_cand_data
+        elif target is not None:
+            raise ValueError("target must be 'test', 'val', 'cand', or None")
 
-        assert isinstance(misc_data, Data), "misc_data must be type Data"
+        assert isinstance(data, Data), "data must be type Data"
+        if featurized_data is None:
+            featurized_data = self.featurize_data(data)
         assert isinstance(
-            featurized_misc_data, np.ndarray
-        ), "featurized_misc_data must be np.ndarray"
-        assert len(featurized_misc_data) > 0, "Must have data"
+            featurized_data, np.ndarray
+        ), "featurized_data must be np.ndarray"
+        assert len(featurized_data) > 0, "Must have data"
         assert isinstance(covar, bool), "covar must be bool!"
 
-        # Evaluate heat map data for GP
-        misc_gp_mean, misc_gp_var, misc_gp_covar = self.__eval_gp_mean_var(
-            featurized_misc_data
-        )
+        gp_mean, gp_var, gp_covar = self.__eval_gp_mean_var(featurized_data)
 
-        # Set data parameters
-        misc_data.gp_mean = misc_gp_mean
-        misc_data.gp_var = misc_gp_var
-        misc_data.gp_covar = misc_gp_covar
+        data.gp_mean = gp_mean
+        data.gp_var = gp_var
+        data.gp_covar = gp_covar
 
-        if covar == False:
-            misc_var_return = misc_gp_var
-        else:
-            misc_var_return = misc_gp_covar
+        return gp_mean, (gp_covar if covar else gp_var)
 
-        return misc_gp_mean, misc_var_return
 
-    def eval_gp_mean_var_test(self, covar=False):
-        """
-        Evaluate the GP mean and variance for a heat map set
-
-        Parameters
-        -----------
-        test_data: Data
-            Data to evaluate gp mean and variance for. Must contain data.theta_vals and data.x_vals
-        covar: bool, default False
-            Determines whether covariance (True) or variance (False) of sse is returned with the gp mean
-
-        Returns
-        -------
-        test_gp_mean: np.ndarray
-            GP mean prediction for the test set
-        test_var_return: np.ndarray
-            GP (co)variance prediction for the test set
-
-        Raises
-        ------
-        AssertionError
-            If any of the inputs are not of the correct type or value
-
-        Notes
-        ------
-        Populates test_data.gp_mean and test_data.gp_var with the GP mean and variance
-        Also calculates the gp covariance matrix for the misc. data as a class object stored in test_data.gp_covar
-        """
-
-        assert (
-            self.feature_test_data is not None
-        ), "Must have testing data. Run split_train_test() to generate"
-        assert (
-            len(self.feature_test_data) > 0
-        ), "Must have testing data. Run split_train_test() to generate"
-        assert isinstance(covar, bool), "covar must be bool!"
-        # Evaluate test data for GP
-        test_gp_mean, test_gp_var, test_gp_covar = self.__eval_gp_mean_var(
-            self.feature_test_data
-        )
-
-        # Set data parameters
-        self.test_data.gp_mean = test_gp_mean
-        self.test_data.gp_var = test_gp_var
-        self.test_data.gp_covar = test_gp_covar
-
-        if covar == False:
-            test_var_return = test_gp_var
-        else:
-            test_var_return = test_gp_covar
-
-        return test_gp_mean, test_var_return
-
-    def eval_gp_mean_var_val(self, covar=False):
-        """
-        Evaluate the GP mean and variance for a heat map set
-
-        Parameters
-        -----------
-        val_data: Data
-            Data to evaluate gp mean and variance for. Must contain data.theta_vals and data.x_vals
-        covar: bool, default False
-            Determines whether covariance (True) or variance (False) of sse is returned with the gp mean
-
-        Returns
-        -------
-        val_gp_mean: np.ndarray
-            GP mean prediction for the test set
-        val_var_return: np.ndarray
-            GP (co)variance prediction for the test set
-
-        Raises
-        ------
-        AssertionError
-            If any of the inputs are not of the correct type or value
-
-        Notes
-        ------
-        Populates val_data.gp_mean and val_data.gp_var with the GP mean and variance
-        Also calculates the gp covariance matrix for the misc. data as a class object stored in val_data.gp_covar
-        """
-
-        assert (
-            self.feature_val_data is not None
-        ), "Must have validation data. Run split_train_test() to generate"
-        assert isinstance(
-            self.feature_val_data, np.ndarray
-        ), "self.feature_val_data must by np.ndarray"
-        assert (
-            len(self.feature_val_data) > 0
-        ), "Must have validation data. Run split_train_test() to generate"
-        assert isinstance(covar, bool), "covar must be bool!"
-
-        # Evaluate test data for GP
-        val_gp_mean, val_gp_var, val_gp_covar = self.__eval_gp_mean_var(
-            self.feature_val_data
-        )
-
-        # Set data parameters
-        self.gp_val_data.gp_mean = val_gp_mean
-        self.gp_val_data.gp_var = val_gp_var
-        self.gp_val_data.gp_covar = val_gp_covar
-
-        if covar == False:
-            val_var_return = val_gp_var
-        else:
-            val_var_return = val_gp_covar
-
-        return val_gp_mean, val_var_return
-
-    def eval_gp_mean_var_cand(self, covar=False):
-        """
-        Evaluate the GP mean and variance for a heat map set
-
-        Parameters
-        -----------
-        cand_data: Data
-            Data to evaluate gp mean and variance for. Must contain data.theta_vals and data.x_vals
-        covar: bool, default False
-            Determines whether covariance (True) or variance (False) of sse is returned with the gp mean
-
-        Returns
-        -------
-        cand_gp_mean: np.ndarray
-            GP mean prediction for the test set
-        cand_var_return: np.ndarray
-            GP (co)variance prediction for the test set
-
-        Raises
-        ------
-        AssertionError
-            If any of the inputs are not of the correct type or value
-
-        Notes
-        ------
-        Populates cand_data.gp_mean and cand_data.gp_var with the GP mean and variance
-        Also calculates the gp covariance matrix for the misc. data as a class object stored in cand_data.gp_covar
-        """
-
-        assert (
-            self.feature_cand_data is not None
-        ), "Must have validation data. Run split_train_test() to generate"
-        assert (
-            len(self.feature_cand_data) > 0
-        ), "Must have validation data. Run split_train_test() to generate"
-        assert isinstance(covar, bool), "covar must be bool!"
-        # Evaluate test data for GP
-        cand_gp_mean, cand_gp_var, cand_gp_covar = self.__eval_gp_mean_var(
-            self.feature_cand_data
-        )
-
-        # Set data parameters
-        self.cand_data.gp_mean = cand_gp_mean
-        self.cand_data.gp_var = cand_gp_var
-        self.cand_data.gp_covar = cand_gp_covar
-
-        if covar == False:
-            cand_var_return = cand_gp_var
-        else:
-            cand_var_return = cand_gp_covar
-
-        return cand_gp_mean, cand_var_return
 
 
 class ObjectiveGP(GPEmulator):
@@ -2562,10 +2399,10 @@ class ObjectiveGP(GPEmulator):
         assert isinstance(misc_data, Data), "misc_data must be type Data"
         assert np.all(
             misc_data.gp_mean is not None
-        ), "Must have the GP's mean and standard deviation. Hint: Use eval_gp_mean_var_misc()"
+        ), "Must have the GP's mean and standard deviation. Hint: Use predict()"
         assert np.all(
             misc_data.gp_var is not None
-        ), "Must have the GP's mean and standard deviation. Hint: Use eval_gp_mean_var_misc()"
+        ), "Must have the GP's mean and standard deviation. Hint: Use predict()"
 
         # For type 1, sse is the gp_mean
         misc_sse_mean, misc_sse_var = self.__eval_gp_sse_var(misc_data, covar)
@@ -2600,10 +2437,10 @@ class ObjectiveGP(GPEmulator):
         assert isinstance(self.test_data, Data), "self.test_data must be type Data"
         assert np.all(
             self.test_data.gp_mean is not None
-        ), "Must have the GP's mean and standard deviation. Hint: Use eval_gp_mean_var_test()"
+        ), "Must have the GP's mean and standard deviation. Hint: Use predict()"
         assert np.all(
             self.test_data.gp_var is not None
-        ), "Must have the GP's mean and standard deviation. Hint: Use eval_gp_mean_var_test()"
+        ), "Must have the GP's mean and standard deviation. Hint: Use predict()"
 
         # For type 1, sse is the gp_mean
         test_sse_mean, test_sse_var = self.__eval_gp_sse_var(self.test_data, covar)
@@ -2638,10 +2475,10 @@ class ObjectiveGP(GPEmulator):
         assert isinstance(self.gp_val_data, Data), "self.gp_val_data must be type Data"
         assert np.all(
             self.gp_val_data.gp_mean is not None
-        ), "Must have the GP's mean and standard deviation. Hint: Use eval_gp_mean_var_val()"
+        ), "Must have the GP's mean and standard deviation. Hint: Use predict()"
         assert np.all(
             self.gp_val_data.gp_var is not None
-        ), "Must have the GP's mean and standard deviation. Hint: Use eval_gp_mean_var_val()"
+        ), "Must have the GP's mean and standard deviation. Hint: Use predict()"
 
         # For type 1, sse is the gp_mean
         val_sse_mean, val_sse_var = self.__eval_gp_sse_var(self.gp_val_data, covar)
@@ -2676,10 +2513,10 @@ class ObjectiveGP(GPEmulator):
         assert isinstance(self.cand_data, Data), "self.cand_data must be type Data"
         assert np.all(
             self.cand_data.gp_mean is not None
-        ), "Must have the GP's mean and standard deviation. Hint: Use eval_gp_mean_var_val()"
+        ), "Must have the GP's mean and standard deviation. Hint: Use predict()"
         assert np.all(
             self.cand_data.gp_var is not None
-        ), "Must have the GP's mean and standard deviation. Hint: Use eval_gp_mean_var_val()"
+        ), "Must have the GP's mean and standard deviation. Hint: Use predict()"
 
         # For type 1, sse is the gp_mean
         cand_sse_mean, cand_sse_var = self.__eval_gp_sse_var(self.cand_data, covar)
@@ -3397,10 +3234,10 @@ class EmulatorGP(GPEmulator):
         ), "misc_data.x_vals and misc_data.theta_vals must exist!"
         assert np.all(
             misc_data.gp_mean is not None
-        ), "misc_data.gp_mean and misc_data.gp_var must exist. Hint: Use eval_gp_mean_var_misc()"
+        ), "misc_data.gp_mean and misc_data.gp_var must exist. Hint: Use predict()"
         assert np.all(
             misc_data.gp_var is not None
-        ), "misc_data.gp_mean and misc_data.gp_var must exist. Hint: Use eval_gp_mean_var_misc()"
+        ), "misc_data.gp_mean and misc_data.gp_var must exist. Hint: Use predict()"
         assert np.all(
             exp_data.x_vals is not None
         ), "exp_data.x_vals and exp_data.y_vals must exist!"
@@ -3449,10 +3286,10 @@ class EmulatorGP(GPEmulator):
         ), "misc_data.x_vals and test_data.theta_vals must exist!"
         assert np.all(
             self.test_data.gp_mean is not None
-        ), "test_data.gp_mean and test_data.gp_var must exist. Hint: Use eval_gp_mean_var_test()"
+        ), "test_data.gp_mean and test_data.gp_var must exist. Hint: Use predict()"
         assert np.all(
             self.test_data.gp_var is not None
-        ), "test_data.gp_mean and test_data.gp_var must exist. Hint: Use eval_gp_mean_var_test()"
+        ), "test_data.gp_mean and test_data.gp_var must exist. Hint: Use predict()"
         assert np.all(
             exp_data.x_vals is not None
         ), "exp_data.x_vals and exp_data.y_vals must exist!"
@@ -3505,10 +3342,10 @@ class EmulatorGP(GPEmulator):
         ), "misc_data.x_vals and gp_val_data.theta_vals must exist!"
         assert np.all(
             self.gp_val_data.gp_mean is not None
-        ), "gp_val_data.gp_mean and gp_val_data.gp_var must exist. Hint: Use eval_gp_mean_var_val()"
+        ), "gp_val_data.gp_mean and gp_val_data.gp_var must exist. Hint: Use predict()"
         assert np.all(
             self.gp_val_data.gp_var is not None
-        ), "gp_val_data.gp_mean and gp_val_data.gp_var must exist. Hint: Use eval_gp_mean_var_val()"
+        ), "gp_val_data.gp_mean and gp_val_data.gp_var must exist. Hint: Use predict()"
         assert np.all(
             exp_data.x_vals is not None
         ), "exp_data.x_vals and exp_data.y_vals must exist!"
@@ -3556,10 +3393,10 @@ class EmulatorGP(GPEmulator):
         ), "misc_data.x_vals and cand_data.theta_vals must exist!"
         assert np.all(
             self.cand_data.gp_mean is not None
-        ), "cand_data.gp_mean and cand_data.gp_var must exist. Hint: Use eval_gp_mean_var_val()"
+        ), "cand_data.gp_mean and cand_data.gp_var must exist. Hint: Use predict()"
         assert np.all(
             self.cand_data.gp_var is not None
-        ), "cand_data.gp_mean and cand_data.gp_var must exist. Hint: Use eval_gp_mean_var_val()"
+        ), "cand_data.gp_mean and cand_data.gp_var must exist. Hint: Use predict()"
         assert np.all(
             exp_data.x_vals is not None
         ), "exp_data.x_vals and exp_data.y_vals must exist!"
@@ -5535,8 +5372,8 @@ class GPBODriver:
 
         # Evaluate GP mean and Var (This is the slowest step)
         feat_sp_data = self.gp_emulator.featurize_data(sp_data)
-        sp_data.gp_mean, sp_data.gp_var = self.gp_emulator.eval_gp_mean_var_misc(
-            sp_data, feat_sp_data
+        sp_data.gp_mean, sp_data.gp_var = self.gp_emulator.predict(
+            data=sp_data, featurized_data=feat_sp_data
         )
 
         # Evaluate GP SSE and SSE_Var (This is the 2nd slowest step)
@@ -5730,7 +5567,7 @@ class GPBODriver:
             )
 
             # Evaluate GP mean/ stdev at theta
-            cand_mean, cand_var = self.gp_emulator.eval_gp_mean_var_cand()
+            cand_mean, cand_var = self.gp_emulator.predict(target="cand")
 
             # Evaluate SSE & SSE stdev at theta
             if self.method.is_emulator == False:
@@ -6098,7 +5935,7 @@ class GPBODriver:
         # Calculate mean of var for validation set if using Jasrasaria heuristic
         if self.ep_bias.ep_enum.value == 4:
             # Calculate average gp mean and variance of the validation set
-            val_gp_mean, val_gp_var = self.gp_emulator.eval_gp_mean_var_val()
+            val_gp_mean, val_gp_var = self.gp_emulator.predict(target="val")
             # For emulator methods, the mean of the variance should come from the sse variance
             if self.method.is_emulator == True:
                 # Redefine gp_mean and gp_var to be the mean and variane of the sse
