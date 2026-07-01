@@ -32,16 +32,16 @@ def main():
     simulator = simulator_helper_test_fxns(cs_num, 0, None, 1)
 
     # --- 2. Synthetic "experimental" data: num_x state points on a grid.
-    exp_data = simulator.gen_exp_data(5, GenMethod(2), None, 0.01)
+    exp_data = simulator.generate_experimental_data(5, GenMethod(2), None, 0.01)
 
     # --- 3. Simulation (training) data for the GP emulator: Latin-hypercube over parameters
     #     (10 x n_params points), grid over state points.
     n_params = len(simulator.indices_to_consider)
-    sim_data = simulator.gen_sim_data(
+    sim_data = simulator.generate_simulation_data(
         10 * n_params, 5, GenMethod(1), GenMethod(2), 1.0, 1, False, None, w_noise=False
     )
     # Convert to the SSE representation the method expects.
-    sim_sse_data = simulator.sim_data_to_sse_sim_data(method, sim_data, exp_data, 1.0, False)
+    sim_sse_data = simulator.to_sse_data(method, sim_data, exp_data, 1.0, False)
 
     # --- 4. Exploration bias (constant alpha = 1: balanced explore/exploit).
     ep_bias = ExplorationBias(1, None, EpSchedule(1), None, None, None, None, None, None, None)
@@ -61,7 +61,7 @@ def main():
         cs_params, method, simulator, exp_data, sim_data, sim_sse_data,
         None, None, None, ep_bias, GenMethod(1),
     )
-    gpbo_res_simple, gpbo_res_GP = driver.run_bo_restarts(job=None)
+    gpbo_res_simple, gpbo_res_GP = driver.run(job=None)
 
     # --- 7. Inspect results.
     true = dict(zip(simulator.theta_true_names, simulator.theta_true))

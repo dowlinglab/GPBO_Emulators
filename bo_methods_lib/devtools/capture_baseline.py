@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Capture golden regression baseline across all 11 case studies.
 
-Runs GPBODriver.run_bo_restarts(job=None) (signac-free) with a small fixed budget
+Runs GPBODriver.run(job=None) (signac-free) with a small fixed budget
 and fixed seeds, recording the final best-theta / best-SSE per (case study, method).
 Each run is isolated in try/except so one failure does not halt the sweep.
 
@@ -64,15 +64,15 @@ def run_one(cs_val, meth_val, iters, runs):
     x_vals = X_VALS.get(cs_val, None)
 
     simulator = simulator_helper_test_fxns(cs_val, NOISE_MEAN, NOISE_STD, SIM_SEED)
-    exp_data = simulator.gen_exp_data(num_x_data, gen_meth_x, x_vals, NOISE_STD_PCT)
+    exp_data = simulator.generate_experimental_data(num_x_data, gen_meth_x, x_vals, NOISE_STD_PCT)
     ep_bias = ExplorationBias(EP0, None, ep_enum, None, None, None, None, None, None, None)
 
     num_theta_data = len(simulator.indices_to_consider) * NUM_THETA_MULT
-    sim_data = simulator.gen_sim_data(
+    sim_data = simulator.generate_simulation_data(
         num_theta_data, num_x_data, gen_meth_theta, gen_meth_x,
         SEP_FACT, SIM_SEED, False, x_vals, w_noise=GEN_Y_W_NOISE,
     )
-    sim_sse_data = simulator.sim_data_to_sse_sim_data(method, sim_data, exp_data, SEP_FACT, False)
+    sim_sse_data = simulator.to_sse_data(method, sim_data, exp_data, SEP_FACT, False)
 
     cs_name = get_cs_class_from_val(cs_val).name
     cs_params = CaseStudyParameters(
@@ -85,7 +85,7 @@ def run_one(cs_val, meth_val, iters, runs):
         None, None, None, ep_bias, gen_meth_theta,
     )
     t0 = time.time()
-    gpbo_res_simple, _ = driver.run_bo_restarts(job=None)
+    gpbo_res_simple, _ = driver.run(job=None)
     elapsed = time.time() - t0
 
     runs_out = []

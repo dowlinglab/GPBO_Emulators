@@ -33,7 +33,12 @@ def _fingerprint(obj):
     if isinstance(obj, tuple):
         return [_fingerprint(o) for o in obj]
     if isinstance(obj, pd.DataFrame):
-        num = obj.select_dtypes(include=[np.number]).to_numpy(dtype=float)
+        # Drop wall-clock timing columns before summing -- they vary run-to-run and would make the
+        # fingerprint nondeterministic. Matching on "time" survives the column rename
+        # (Time/Iter -> time_per_iter, Total Run Time -> total_time).
+        numeric = obj.select_dtypes(include=[np.number])
+        numeric = numeric[[c for c in numeric.columns if "time" not in str(c).lower()]]
+        num = numeric.to_numpy(dtype=float)
         return {"kind": "df", "shape": list(obj.shape),
                 "nansum": round(float(np.nansum(num)), 6)}
     if isinstance(obj, np.ndarray):
@@ -59,22 +64,26 @@ def build_fixture():
 
     method = GPBOMethod(MethodName(7))
     sim = simulator_helper_test_fxns(1, 0, None, 1)
-    exp = sim.gen_exp_data(5, GenMethod(2), None, 0.01)
+    exp = sim.generate_experimental_data(5, GenMethod(2), None, 0.01)
     ep = ExplorationBias(1, None, EpSchedule(1), None, None, None, None, None, None, None)
-    simd = sim.gen_sim_data(20, 5, GenMethod(1), GenMethod(2), 1.0, 1, False, None, w_noise=False)
-    ssed = sim.sim_data_to_sse_sim_data(method, simd, exp, 1.0, False)
+    simd = sim.generate_simulation_data(20, 5, GenMethod(1), GenMethod(2), 1.0, 1, False, None, w_noise=False)
+    ssed = sim.to_sse_data(method, simd, exp, 1.0, False)
     csp = CaseStudyParameters(get_cs_class_from_val(1).name, 1, 1.0, True, Kernel(1), None, None,
                               3, 3, False, 3, 1, False, None, 1, 1e-7, 1e-7, True, False)
     drv = GPBODriver(csp, method, sim, exp, simd, ssed, None, None, None, ep, GenMethod(1))
-    res_simple, res_gp = drv.run_bo_restarts(job=None)
+    res_simple, res_gp = drv.run(job=None)
 
     ws = tempfile.mkdtemp(prefix="gpbo_analysis_fix_")
     with gzip.open(os.path.join(ws, "BO_Results.gz"), "wb") as f:
         pickle.dump(res_simple, f)
     with gzip.open(os.path.join(ws, "BO_Results_GPs.gz"), "wb") as f:
         pickle.dump(res_gp, f)
+    # Statepoint keys the per-run analysis methods read. bo_runs_in_job / bo_iter_tot mirror the
+    # fixture's bo_run_tot=1 and bo_iter_tot=3 above; analyze_thetas/analyze_hypers need them to
+    # size their (runs x iters x dim) arrays. w_noise is read by the objective-analysis path.
     sp = {"cs_name_val": 1, "meth_name_val": 7, "ep_enum_val": 1, "bo_run_num": 1,
-          "bo_run_tot": 1, "kernel_enum_val": 1, "gen_meth_theta": 1}
+          "bo_run_tot": 1, "kernel_enum_val": 1, "gen_meth_theta": 1,
+          "bo_runs_in_job": 1, "bo_iter_tot": 3, "w_noise": False}
     with open(os.path.join(ws, "signac_statepoint.json"), "w") as f:
         json.dump(sp, f)
     return ws
@@ -86,6 +95,11 @@ def run_analysis(ws):
     ga = General_Analysis({"cs_name_val": 1, "meth_name_val": 7}, project=None,
                           mode="act", save_csv=False)
     out = {}
+    # analyze_thetas / analyze_hypers exercise the per-run column readers signac-free (the columns
+    # they read must stay consistent with get_study_data_signac's df across renames). analyze_obj_vals
+    # is intentionally recorded as ok=False: its "objs" path builds LS_Analysis, which needs a live
+    # signac project for the least-squares reference values, so it cannot run signac-free. That is the
+    # package/paper boundary, not a regression -- the golden simply pins that expectation.
     checks = {
         "get_study_data_signac": lambda: ga.get_study_data_signac(jc),
         "get_best_error": lambda: ga.get_best_error(jc),

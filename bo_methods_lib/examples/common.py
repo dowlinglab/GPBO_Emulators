@@ -1,7 +1,7 @@
 """Shared helper for the bo_methods_lib examples.
 
 Encapsulates the minimal, signac-free recipe for running emulator GPBO on one of the
-paper's case studies via ``GPBODriver.run_bo_restarts(job=None)``. Each ``run_*.py``
+paper's case studies via ``GPBODriver.run(job=None)``. Each ``run_*.py``
 example sets a case study + method and calls :func:`run_case_study`; see
 ``run_simple_linear.py`` for the same recipe written out inline (the teaching example).
 
@@ -83,7 +83,7 @@ def run_case_study(cs_num, method_val=4, iters=10, runs=1, seed=1,
     Returns
     -------
     (gpbo_res_simple, gpbo_res_GP) : tuple of lists of BOResults
-        The per-restart results (see BOResults). ``run_bo_restarts(job=None)`` keeps
+        The per-restart results (see BOResults). ``run(job=None)`` keeps
         everything in memory — no files are written and signac is not involved.
     """
     if cs_num not in CASE_STUDIES:
@@ -101,12 +101,12 @@ def run_case_study(cs_num, method_val=4, iters=10, runs=1, seed=1,
     simulator = simulator_helper_test_fxns(cs_num, 0, None, 1)
 
     # 2. Synthetic experimental data + simulation (training) data
-    exp_data = simulator.gen_exp_data(meta["num_x"], gen_meth_x, x_vals, 0.01)
+    exp_data = simulator.generate_experimental_data(meta["num_x"], gen_meth_x, x_vals, 0.01)
     num_theta = len(simulator.indices_to_consider) * 10
-    sim_data = simulator.gen_sim_data(
+    sim_data = simulator.generate_simulation_data(
         num_theta, meta["num_x"], gen_meth_theta, gen_meth_x, 1.0, 1, False, x_vals, w_noise=False
     )
-    sim_sse_data = simulator.sim_data_to_sse_sim_data(method, sim_data, exp_data, 1.0, False)
+    sim_sse_data = simulator.to_sse_data(method, sim_data, exp_data, 1.0, False)
 
     # 3. Exploration bias (constant alpha = 1) and case study parameters
     ep_bias = ExplorationBias(1, None, EpSchedule(1), None, None, None, None, None, None, None)
@@ -120,7 +120,7 @@ def run_case_study(cs_num, method_val=4, iters=10, runs=1, seed=1,
         cs_params, method, simulator, exp_data, sim_data, sim_sse_data,
         None, None, None, ep_bias, gen_meth_theta,
     )
-    gpbo_res_simple, gpbo_res_GP = driver.run_bo_restarts(job=None)
+    gpbo_res_simple, gpbo_res_GP = driver.run(job=None)
 
     if verbose:
         print(f"Case study {cs_num}: {meta['name']}  |  method {method_val}: {METHODS[method_val]}")

@@ -53,16 +53,16 @@ def run_once(cs_val, meth_val, iters, runs):
     gmt, gmx = GenMethod(1), GenMethod(2)
     nx = NUM_X[cs_val]; xv = X_VALS.get(cs_val)
     sim = simulator_helper_test_fxns(cs_val, 0, None, 1)
-    exp = sim.gen_exp_data(nx, gmx, xv, 0.01)
+    exp = sim.generate_experimental_data(nx, gmx, xv, 0.01)
     ep = ExplorationBias(1, None, ep_enum, None, None, None, None, None, None, None)
     nth = len(sim.indices_to_consider) * 10
-    simd = sim.gen_sim_data(nth, nx, gmt, gmx, 1.0, 1, False, xv, w_noise=False)
-    ssed = sim.sim_data_to_sse_sim_data(method, simd, exp, 1.0, False)
+    simd = sim.generate_simulation_data(nth, nx, gmt, gmx, 1.0, 1, False, xv, w_noise=False)
+    ssed = sim.to_sse_data(method, simd, exp, 1.0, False)
     name = get_cs_class_from_val(cs_val).name
     csp = CaseStudyParameters(name, 1, 1.0, True, kernel, None, None, 25, 25,
                               False, iters, runs, False, None, 1, 1e-7, 1e-7, True, False)
     drv = GPBODriver(csp, method, sim, exp, simd, ssed, None, None, None, ep, gmt)
-    res, _ = drv.run_bo_restarts(job=None)
+    res, _ = drv.run(job=None)
     final = json.loads(res[0].results_df.tail(1).to_json(orient="records"))[0]
     return float(final.get("Min Obj Act Cum"))
 

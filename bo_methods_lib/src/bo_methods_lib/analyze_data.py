@@ -1511,7 +1511,7 @@ class General_Analysis:
                 use_x = int(num_x ** (1 / dim_x))
                 # Make Data (For multi vs 1D X data)
                 # For conventional methods, must use same x for testing data as exp values to get same results
-                test_data_sim = simulator.gen_sim_data(
+                test_data_sim = simulator.generate_simulation_data(
                     10,
                     use_x,
                     GenMethod(1),
@@ -1523,7 +1523,7 @@ class General_Analysis:
                 )
 
                 if method.emulator == False:
-                    test_data_sim = simulator.sim_data_to_sse_sim_data(
+                    test_data_sim = simulator.to_sse_data(
                         method, test_data_sim, exp_data, 1.0, False
                     )
                 gp_object.test_data = test_data_sim
@@ -1775,12 +1775,12 @@ class General_Analysis:
                 heat_map_data = heat_map_data_org
 
             # Generate heat map data and sse heat map data sim y values (noiseless)
-            heat_map_data.y_vals = simulator.gen_y_data(
+            heat_map_data.y_vals = simulator.evaluate_model(
                 heat_map_data, 0, 0, simulator.rng_set
             )
 
             # Create sse data from regular y data
-            heat_map_sse_data = simulator.sim_data_to_sse_sim_data(
+            heat_map_sse_data = simulator.to_sse_data(
                 method, heat_map_data, exp_data, cs_params.sep_fact, y_to_sse=False
             )
             # Set the mean and variance to the correct heat map data object
@@ -2835,7 +2835,7 @@ class LS_Analysis(General_Analysis):
             The error between the experimental data and the simulated data
         """
         # Repeat the theta best array once for each x value
-        # Need to repeat theta_best such that it can be evaluated at every x value in exp_data using simulator.gen_y_data
+        # Need to repeat theta_best such that it can be evaluated at every x value in exp_data using simulator.evaluate_model
         t_guess_repeat = np.repeat(
             theta_guess.reshape(1, -1), exp_data.get_num_x_vals(), axis=0
         )
@@ -2855,7 +2855,7 @@ class LS_Analysis(General_Analysis):
         )
         # Calculate y values and sse for theta_best with noise
         if w_noise:
-            theta_guess_data.y_vals = simulator.gen_y_data(
+            theta_guess_data.y_vals = simulator.evaluate_model(
                 theta_guess_data,
                 simulator.noise_mean,
                 simulator.noise_std,
@@ -2863,11 +2863,11 @@ class LS_Analysis(General_Analysis):
             )
         else:
             # Calculate y values and sse for theta_best without noise
-            theta_guess_data.y_vals = simulator.gen_y_data(
+            theta_guess_data.y_vals = simulator.evaluate_model(
                 theta_guess_data, simulator.noise_mean, 0, simulator.rng_set
             )
 
-        # theta_guess_no_noise = simulator.gen_y_data(
+        # theta_guess_no_noise = simulator.evaluate_model(
         #     theta_guess_data, simulator.noise_mean, 0, simulator.rng_set
         # )
 
@@ -3030,7 +3030,7 @@ class LS_Analysis(General_Analysis):
             noise_std_pct = 0.01
             self.noise_std_pct = noise_std_pct
 
-            exp_data = simulator.gen_exp_data(
+            exp_data = simulator.generate_experimental_data(
                 self.num_x, gen_meth_en_theta, x_vals, noise_std_pct
             )
 
@@ -3105,7 +3105,7 @@ class LS_Analysis(General_Analysis):
             # Note: We will not use the initial GPBO training points as starting points for the NLS
             # MCMC and Sparse grid methods generate based on EI, which do not make sense for NLR starting points
             rng_seed = simulator.sim_seed
-            theta_guess = self.simulator.gen_theta_vals(num_restarts, rng_seed)
+            theta_guess = self.simulator.generate_parameter_samples(num_restarts, rng_seed)
 
             # Initialize results dataframe
             column_names = [
@@ -3617,7 +3617,7 @@ class Deriv_Free_Anlys(General_Analysis):
             The error between the experimental data and the simulated data
         """
         # Repeat the theta best array once for each x value
-        # Need to repeat theta_best such that it can be evaluated at every x value in exp_data using simulator.gen_y_data
+        # Need to repeat theta_best such that it can be evaluated at every x value in exp_data using simulator.evaluate_model
         t_guess_repeat = np.vstack([solution] * len(self.exp_data.x_vals))
         # Add instance of Data class to theta_best
         theta_guess_data = Data(
@@ -3635,14 +3635,14 @@ class Deriv_Free_Anlys(General_Analysis):
         )
         # Calculate y values and sse for theta_best with noise
         if self.w_noise:
-            theta_guess_data.y_vals = self.simulator.gen_y_data(
+            theta_guess_data.y_vals = self.simulator.evaluate_model(
                 theta_guess_data,
                 self.simulator.noise_mean,
                 self.simulator.noise_std,
                 self.simulator.rng_set,
             )
         else:
-            theta_guess_data.y_vals = self.simulator.gen_y_data(
+            theta_guess_data.y_vals = self.simulator.evaluate_model(
                 theta_guess_data,
                 self.simulator.noise_mean,
                 0,
@@ -3694,7 +3694,7 @@ class Deriv_Free_Anlys(General_Analysis):
             The error between the experimental data and the simulated data
         """
         # Repeat the theta best array once for each x value
-        # Need to repeat theta_best such that it can be evaluated at every x value in exp_data using simulator.gen_y_data
+        # Need to repeat theta_best such that it can be evaluated at every x value in exp_data using simulator.evaluate_model
         t_guess_repeat = np.repeat(
             theta_guess.reshape(1, -1), exp_data.get_num_x_vals(), axis=0
         )
@@ -3714,14 +3714,14 @@ class Deriv_Free_Anlys(General_Analysis):
         )
         # Calculate y values and sse for theta_best with noise
         if w_noise:
-            theta_guess_data.y_vals = simulator.gen_y_data(
+            theta_guess_data.y_vals = simulator.evaluate_model(
                 theta_guess_data,
                 simulator.noise_mean,
                 simulator.noise_std,
                 simulator.rng_set,
             )
         else:
-            theta_guess_data.y_vals = simulator.gen_y_data(
+            theta_guess_data.y_vals = simulator.evaluate_model(
                 theta_guess_data,
                 simulator.noise_mean,
                 0,
@@ -3879,7 +3879,7 @@ class Deriv_Free_Anlys(General_Analysis):
             else:
                 x_vals = None
 
-            exp_data = simulator.gen_exp_data(
+            exp_data = simulator.generate_experimental_data(
                 self.num_x, gen_meth_en_theta, x_vals, noise_std_pct
             )
 
@@ -3955,7 +3955,7 @@ class Deriv_Free_Anlys(General_Analysis):
             # Note: We do not use the initial training thetas for GPBO as starting pts for NLS.
             # MCMC and Sparse grid methods generate based on EI, which do not make sense for NLR starting points
             # Note: Starting points for optimization are saved in the driver, which is not saved in BO_Results.gz
-            theta_guess = self.simulator.gen_theta_vals(
+            theta_guess = self.simulator.generate_parameter_samples(
                 num_restarts, self.simulator.sim_seed
             )
 

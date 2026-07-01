@@ -1,0 +1,151 @@
+{
+  "get_study_data_signac": {
+    "ok": true,
+    "fp": [
+      {
+        "kind": "df",
+        "shape": [
+          3,
+          28
+        ],
+        "nansum": 107844.283452
+      },
+      [
+        {
+          "kind": "dict",
+          "keys": [
+            "theta_1",
+            "theta_2"
+          ]
+        },
+        {
+          "kind": "ndarray",
+          "shape": [
+            2,
+            2
+          ],
+          "nansum": 0.0
+        }
+      ]
+    ]
+  },
+  "get_best_error": {
+    "ok": true,
+    "fp": [
+      {
+        "kind": "ndarray",
+        "shape": [
+          1
+        ],
+        "nansum": 5.337523
+      },
+      {
+        "kind": "ndarray",
+        "shape": [
+          1,
+          2
+        ],
+        "nansum": 0.284569
+      }
+    ]
+  },
+  "analyze_hypers": {
+    "ok": true,
+    "fp": [
+      {
+        "kind": "ndarray",
+        "shape": [
+          1,
+          3,
+          5
+        ],
+        "nansum": 1015.717232
+      },
+      {
+        "kind": "list",
+        "len": 5,
+        "fp": [
+          {
+            "kind": "str"
+          },
+          {
+            "kind": "str"
+          },
+          {
+            "kind": "str"
+          }
+        ]
+      },
+      {
+        "kind": "NoneType"
+      },
+      {
+        "kind": "dict",
+        "keys": [
+          "bo_iter_tot",
+          "bo_run_num",
+          "bo_run_tot",
+          "bo_runs_in_job",
+          "cs_name_val",
+          "ep_enum_val",
+          "gen_meth_theta",
+          "kernel_enum_val",
+          "meth_name_val",
+          "w_noise"
+        ]
+      }
+    ]
+  },
+  "analyze_obj_vals": {
+    "ok": false,
+    "error": "AttributeError: 'NoneType' object has no attribute 'find_jobs'"
+  },
+  "analyze_thetas": {
+    "ok": true,
+    "fp": [
+      {
+        "kind": "ndarray",
+        "shape": [
+          1,
+          3,
+          2
+        ],
+        "nansum": -3.798583
+      },
+      {
+        "kind": "list",
+        "len": 2,
+        "fp": [
+          {
+            "kind": "str"
+          },
+          {
+            "kind": "str"
+          }
+        ]
+      },
+      {
+        "kind": "dict",
+        "keys": [
+          "theta_1",
+          "theta_2"
+        ]
+      },
+      {
+        "kind": "dict",
+        "keys": [
+          "bo_iter_tot",
+          "bo_run_num",
+          "bo_run_tot",
+          "bo_runs_in_job",
+          "cs_name_val",
+          "ep_enum_val",
+          "gen_meth_theta",
+          "kernel_enum_val",
+          "meth_name_val",
+          "w_noise"
+        ]
+      }
+    ]
+  }
+}

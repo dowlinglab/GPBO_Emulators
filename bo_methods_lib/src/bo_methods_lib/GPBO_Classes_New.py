@@ -461,11 +461,11 @@ class Simulator:
     __lhs_sampling(num_points, bounds, seed): Design LHS Samples
     __create_param_data(num_points, bounds, gen_meth, seed): Generates data based off of bounds, and sampling scheme
     __vector_to_1D_array(array): Converts a vector to a 1D array
-    gen_y_data(data, noise_mean, noise_std): Generates y data with noise
-    gen_exp_data(num_x_data, gen_meth_x, set_seed=None, x_vals = None): Generates experimental data
-    gen_sim_data(num_theta_data, num_x_data, gen_meth_theta, gen_meth_x, sep_fact, gen_val_data): Generates simulation data
-    gen_theta_vals(num_theta_data, rng): Generates parameter sets
-    sim_data_to_sse_sim_data(method, sim_data, exp_data, sep_fact, gen_val_data)
+    evaluate_model(data, noise_mean, noise_std): Generates y data with noise
+    generate_experimental_data(num_x_data, gen_meth_x, set_seed=None, x_vals = None): Generates experimental data
+    generate_simulation_data(num_theta_data, num_x_data, gen_meth_theta, gen_meth_x, sep_fact, gen_val_data): Generates simulation data
+    generate_parameter_samples(num_theta_data, rng): Generates parameter sets
+    to_sse_data(method, sim_data, exp_data, sep_fact, gen_val_data)
     """
 
     def __init__(
@@ -744,7 +744,7 @@ class Simulator:
             array = array.reshape(-1, 1)
         return array
 
-    def gen_y_data(self, data, noise_mean, noise_std, rng, noise_std_pct = 0.01):
+    def evaluate_model(self, data, noise_mean, noise_std, rng, noise_std_pct = 0.01):
         """
         Creates simulated data based on the function self.calc_y_fxn
 
@@ -796,7 +796,7 @@ class Simulator:
             #If both values are zero, Use 1% of the abs max value
             else:
                 noise_std = np.max(np.abs(y_data)) * noise_std_pct
-            #Set temp noise to the noise value that was just generated. This value is only used if gen_exp_data is called
+            #Set temp noise to the noise value that was just generated. This value is only used if generate_experimental_data is called
             self.temp_noise = noise_std
         else:
             noise_std = noise_std
@@ -809,7 +809,7 @@ class Simulator:
 
         return y_data
 
-    def gen_exp_data(self, num_x_data, gen_meth_x, x_vals=None, noise_std_pct = 0.01):
+    def generate_experimental_data(self, num_x_data, gen_meth_x, x_vals=None, noise_std_pct = 0.01):
         """
         Generates experimental data in an instance of the Data class
 
@@ -877,7 +877,7 @@ class Simulator:
         )
         # Generate y data for exp_data calss instance
         #We will always use the set_rng for data generation
-        exp_data.y_vals = self.gen_y_data(exp_data, self.noise_mean, self.noise_std, self.rng_exp, noise_std_pct = noise_std_pct)
+        exp_data.y_vals = self.evaluate_model(exp_data, self.noise_mean, self.noise_std, self.rng_exp, noise_std_pct = noise_std_pct)
 
         #Set simulator noise after exp_data is generated if self.noise_std is None
         if self.noise_std == None:
@@ -885,7 +885,7 @@ class Simulator:
 
         return exp_data
 
-    def gen_sim_data(
+    def generate_simulation_data(
         self,
         num_theta_data,
         num_x_data,
@@ -1025,14 +1025,14 @@ class Simulator:
         # Add y_vals for sim_data
         if w_noise == False:
             #Default to noiseless training data
-            sim_data.y_vals = self.gen_y_data(sim_data, self.noise_mean, 0, rng)
+            sim_data.y_vals = self.evaluate_model(sim_data, self.noise_mean, 0, rng)
         else:
             # Generate train data with noise if some noise is specified
-            sim_data.y_vals = self.gen_y_data(sim_data, self.noise_mean, self.noise_std, rng)
+            sim_data.y_vals = self.evaluate_model(sim_data, self.noise_mean, self.noise_std, rng)
 
         return sim_data
 
-    def gen_theta_vals(self, num_theta_data, rng_seed = None):
+    def generate_parameter_samples(self, num_theta_data, rng_seed = None):
         """
         Generates parameter sets for an instance of the Data class
 
@@ -1077,7 +1077,7 @@ class Simulator:
 
         return theta_vals
 
-    def sim_data_to_sse_sim_data(
+    def to_sse_data(
         self, method, sim_data, exp_data, sep_fact, y_to_sse=False
     ):
         """
@@ -2016,7 +2016,7 @@ class GPEmulator:
         ), "self.feature_train_data must be np.ndarray"
         assert (
             self.feature_train_data is not None
-        ), "Must have training data. Run set_train_test_data() to generate"
+        ), "Must have training data. Run split_train_test() to generate"
 
         # Train the model multiple times and keep track of the model with the lowest minimum training loss
         best_minimum_loss = float("inf")
@@ -2197,10 +2197,10 @@ class GPEmulator:
 
         assert (
             self.feature_test_data is not None
-        ), "Must have testing data. Run set_train_test_data() to generate"
+        ), "Must have testing data. Run split_train_test() to generate"
         assert (
             len(self.feature_test_data) > 0
-        ), "Must have testing data. Run set_train_test_data() to generate"
+        ), "Must have testing data. Run split_train_test() to generate"
         assert isinstance(covar, bool), "covar must be bool!"
         # Evaluate test data for GP
         test_gp_mean, test_gp_var, test_gp_covar = self.__eval_gp_mean_var(
@@ -2250,13 +2250,13 @@ class GPEmulator:
 
         assert (
             self.feature_val_data is not None
-        ), "Must have validation data. Run set_train_test_data() to generate"
+        ), "Must have validation data. Run split_train_test() to generate"
         assert isinstance(
             self.feature_val_data, np.ndarray
         ), "self.feature_val_data must by np.ndarray"
         assert (
             len(self.feature_val_data) > 0
-        ), "Must have validation data. Run set_train_test_data() to generate"
+        ), "Must have validation data. Run split_train_test() to generate"
         assert isinstance(covar, bool), "covar must be bool!"
 
         # Evaluate test data for GP
@@ -2307,10 +2307,10 @@ class GPEmulator:
 
         assert (
             self.feature_cand_data is not None
-        ), "Must have validation data. Run set_train_test_data() to generate"
+        ), "Must have validation data. Run split_train_test() to generate"
         assert (
             len(self.feature_cand_data) > 0
-        ), "Must have validation data. Run set_train_test_data() to generate"
+        ), "Must have validation data. Run split_train_test() to generate"
         assert isinstance(covar, bool), "covar must be bool!"
         # Evaluate test data for GP
         cand_gp_mean, cand_gp_var, cand_gp_covar = self.__eval_gp_mean_var(
@@ -2340,7 +2340,7 @@ class Type1GPEmulator(GPEmulator):
     __init__(*): Constructor method
     get_dim_gp_data(): Defines the total dimension of data used by the GP
     featurize_data(data): Collects the featues of the GP into ndarray form from an instance of the Data class
-    set_train_test_data(sep_fact, seed): Finds the simulation data to use as training/testing data
+    split_train_test(sep_fact, seed): Finds the simulation data to use as training/testing data
     __eval_gp_sse_var(data, covar): Calculates the GP mean and variance for a given input set
     eval_gp_sse_var_misc(misc_data, covar): Evaluate the GP mean and variance for miscellaneous data
     eval_gp_sse_var_test(covar): Evaluate the GP mean and variance for testing data
@@ -2352,7 +2352,7 @@ class Type1GPEmulator(GPEmulator):
     eval_ei_test(exp_data, ep_bias, best_error_metrics): Evaluates the expected improvement for testing data
     eval_ei_val(exp_data, ep_bias, best_error_metrics): Evaluates the expected improvement for validation data
     eval_ei_cand(exp_data, ep_bias, best_error_metrics): Evaluates the expected improvement for candidate data
-    add_next_theta_to_train_data(theta_best_sse_data): Adds the next parameter set to the training data
+    append_training_point(theta_best_sse_data): Adds the next parameter set to the training data
     """
 
     # Class variables and attributes
@@ -2490,7 +2490,7 @@ class Type1GPEmulator(GPEmulator):
 
         return feature_eval_data
 
-    def set_train_test_data(self, sep_fact, shuffle_seed = None):
+    def split_train_test(self, sep_fact, shuffle_seed = None):
         """
         Splits simulated data into training and testing data
 
@@ -3030,7 +3030,7 @@ class Type1GPEmulator(GPEmulator):
 
         return ei, ei_terms_df
 
-    def add_next_theta_to_train_data(self, theta_best_sse_data):
+    def append_training_point(self, theta_best_sse_data):
         """
         Adds parameter set which optimizes the acquisition function to the training data set
 
@@ -3082,7 +3082,7 @@ class Type2GPEmulator(GPEmulator):
     __init__(*) : Constructor method
     get_dim_gp_data(): Defines the total dimension of input data used by the GP
     featurize_data(data): Collects the features of the GP into ndarray form from an instance of the Data class
-    set_train_test_data(sep_fact, seed): Finds the simulation data to use as training/testing data
+    split_train_test(sep_fact, seed): Finds the simulation data to use as training/testing data
     __eval_gp_sse_var(data, method, exp_data, covar): Calculates the SSE mean and variance for a given input set
     eval_gp_sse_var_misc(misc_data, method, exp_data, covar): Evaluate the SSE mean and variance for miscellaneous data
     eval_gp_sse_var_test(method, exp_data, covar): Evaluate the SSE mean and variance for testing data
@@ -3094,7 +3094,7 @@ class Type2GPEmulator(GPEmulator):
     eval_ei_test(exp_data, ep_bias, best_error_metrics, method, sg_mc_samples): Evaluates the expected improvement for testing data
     eval_ei_val(exp_data, ep_bias, best_error_metrics, method, sg_mc_samples): Evaluates the expected improvement for validation data
     eval_ei_cand(exp_data, ep_bias, best_error_metrics, method, sg_mc_samples): Evaluates the expected improvement for candidate data
-    add_next_theta_to_train_data(theta_best_data): Adds the next parameter set to the training data
+    append_training_point(theta_best_data): Adds the next parameter set to the training data
     """
 
     # Class variables and attributes
@@ -3254,7 +3254,7 @@ class Type2GPEmulator(GPEmulator):
 
         return feature_eval_data
 
-    def set_train_test_data(self, sep_fact, shuffle_seed=None):
+    def split_train_test(self, sep_fact, shuffle_seed=None):
         """
         Splits the simulation data into GP training/testing data
 
@@ -4084,7 +4084,7 @@ class Type2GPEmulator(GPEmulator):
 
         return ei, ei_terms_df
 
-    def add_next_theta_to_train_data(self, theta_best_data):
+    def append_training_point(self, theta_best_data):
         """
         Adds parameter set which optimizes the acquisition function to the training data set
 
@@ -5013,7 +5013,7 @@ class ExplorationBias:
     -------
     __init__(*): Constructor method
     __bound_ep(ep_val): Bounds the value of a given exploration parameter between the minimum and maximum value
-    set_ep(): Updates value of exploration parameter based on one of the four alpha heuristics
+    update(): Updates value of exploration parameter based on one of the four alpha heuristics
     __set_ep_constant(): Creates a value for the exploration parameter based off of a constant value
     __set_ep_decay(): Creates a value for the exploration parameter based off of a decay heuristic
     __set_ep_boyle(): Creates a value for the exploration parameter based off of a Boyle heuristic
@@ -5123,7 +5123,7 @@ class ExplorationBias:
 
         return ep_val
 
-    def set_ep(self):
+    def update(self):
         """
         Updates value of exploration parameter based on one of the four alpha heuristics
 
@@ -5359,7 +5359,7 @@ class GPBODriver:
     __run_bo_iter(gp_model, iteration)
     __run_bo_to_term(gp_model)
     __run_bo_workflow()
-    run_bo_restarts()
+    run()
     """
 
     # Class variables and attributes
@@ -5622,7 +5622,7 @@ class GPBODriver:
         """
         # Generate n LHS Theta vals
         num_mc_theta = 500
-        theta_vals = self.simulator.gen_theta_vals(num_mc_theta, rng_seed)
+        theta_vals = self.simulator.generate_parameter_samples(num_mc_theta, rng_seed)
 
         # Add repeated theta_vals and experimental x values
         rep_theta_vals = np.repeat(theta_vals, len(self.exp_data.x_vals), axis=0)
@@ -5688,7 +5688,7 @@ class GPBODriver:
             Array of parameter set initializations for self.__opt_with_scipy
         """
         # Create starting points equal to number of retrain_GP
-        starting_pts = self.simulator.gen_theta_vals(
+        starting_pts = self.simulator.generate_parameter_samples(
             self.cs_params.reoptimize_obj + 1, rng_seed
         )
 
@@ -6082,7 +6082,7 @@ class GPBODriver:
             The parameter set data associated with the optimal acquisition function value
         """
         # Augment training theta, x, and y/sse data
-        self.gp_emulator.add_next_theta_to_train_data(theta_best_data)
+        self.gp_emulator.append_training_point(theta_best_data)
 
     def create_data_instance_from_theta(self, theta_array, get_y=True, w_noise = False):
         """
@@ -6116,7 +6116,7 @@ class GPBODriver:
         ), "self.exp_data.x_vals must be np.ndarray"
 
         # Repeat the theta best array once for each x value
-        # Need to repeat theta_best such that it can be evaluated at every x value in exp_data using simulator.gen_y_data
+        # Need to repeat theta_best such that it can be evaluated at every x value in exp_data using simulator.evaluate_model
         theta_arr_repeated = np.repeat(
             theta_array.reshape(1, -1), self.exp_data.get_num_x_vals(), axis=0
         )
@@ -6137,18 +6137,18 @@ class GPBODriver:
         if get_y:
             if w_noise:
                 # Calculate y values and sse for theta_best with noise
-                theta_arr_data.y_vals = self.simulator.gen_y_data(
+                theta_arr_data.y_vals = self.simulator.evaluate_model(
                     theta_arr_data, self.simulator.noise_mean, self.simulator.noise_std, rng
                 )
             else:
                 # Calculate y values and sse for theta_best without noise
-                theta_arr_data.y_vals = self.simulator.gen_y_data(
+                theta_arr_data.y_vals = self.simulator.evaluate_model(
                     theta_arr_data, self.simulator.noise_mean, 0, rng
                 )
 
         # Set the best data to be in sse form if using a type 1 GP
         if self.method.emulator == False:
-            theta_arr_data = self.simulator.sim_data_to_sse_sim_data(
+            theta_arr_data = self.simulator.to_sse_data(
                 self.method,
                 theta_arr_data,
                 self.exp_data,
@@ -6229,7 +6229,7 @@ class GPBODriver:
             self.ep_bias.bo_iter = iteration
 
         # Calculate new ep. Note. It is extemely important to do this AFTER setting the ep_max
-        self.ep_bias.set_ep()
+        self.ep_bias.update()
 
         # Set Optimization starting points for this iteration
         self.opt_start_pts = self.__make_starting_opt_pts(best_error_metrics, iter_seed)
@@ -6264,14 +6264,14 @@ class GPBODriver:
         # Set the best data to be in sse form if using a type 2 GP and find the min sse
         if self.method.emulator == True:
             # Evaluate SSE & SSE stdev at max ei theta
-            min_sse_theta_data = self.simulator.sim_data_to_sse_sim_data(
+            min_sse_theta_data = self.simulator.to_sse_data(
                 self.method,
                 min_theta_data,
                 self.exp_data,
                 self.cs_params.sep_fact,
                 False,
             )
-            acq_sse_theta_data = self.simulator.sim_data_to_sse_sim_data(
+            acq_sse_theta_data = self.simulator.to_sse_data(
                 self.method,
                 min_theta_data,
                 self.exp_data,
@@ -6648,7 +6648,7 @@ class GPBODriver:
             self.gp_emulator = gp_emulator
 
             # Choose training data
-            train_data, test_data = self.gp_emulator.set_train_test_data(
+            train_data, test_data = self.gp_emulator.split_train_test(
                 self.cs_params.sep_fact, self.cs_params.seed
             )
 
@@ -6672,7 +6672,7 @@ class GPBODriver:
         if self.simulator.sim_seed is not None:
             self.simulator.rng_set = np.random.default_rng(self.simulator.sim_seed)
     
-    def run_bo_restarts(self, job = None):
+    def run(self, job = None):
         """
         Runs multiple GPBO restarts
 
