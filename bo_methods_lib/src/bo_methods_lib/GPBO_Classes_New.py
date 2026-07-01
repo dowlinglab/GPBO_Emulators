@@ -2471,7 +2471,7 @@ class ObjectiveGP(GPEmulator):
             None,
         )
         # Call correct method of ei calculation
-        ei, ei_terms_df = ei_class.type_1()
+        ei, ei_terms_df = ei_class.compute()
         # Add ei data to validation data class
         sim_data.acq = ei
 
@@ -3130,9 +3130,10 @@ class EmulatorGP(GPEmulator):
             best_error_metrics,
             self.seed,
             sg_mc_samples,
+            method,
         )
         # Call correct method of ei calculation
-        ei, ei_terms_df = ei_class.type_2(method)
+        ei, ei_terms_df = ei_class.compute()
         # Add ei data to validation data class
         sim_data.acq = ei
 
@@ -3250,8 +3251,8 @@ class ExpectedImprovement:
     __init__(*): Constructor method
     __set_sg_def(dim): Sets the sparse grid depth
     __set_rand_vars(mean, covar): Sets random variables for MC integration
-    type_1(): Calculates the expected improvement for Type 1 (standard) GPBO
-    type_2(method): Calculates the expected improvement for Type 2 (emulator) GPBO
+    compute(): Calculates the expected improvement using the strategy selected at construction
+        (standard objective-GP when method=None; the emulator variant for the given method otherwise)
     __calc_ei_emulator(gp_mean, gp_var, y_target): Calculates the expected improvement for the independence approx.
     __calc_ei_log_emulator(gp_mean, gp_var, y_target): Calculates the expected improvement for the log independence approx.
     __ei_approx_ln_term(epsilon, gp_mean, gp_stdev, y_target): Calculates the integral for the log independence approx.
@@ -3270,6 +3271,7 @@ class ExpectedImprovement:
         best_error_metrics,
         set_seed,
         sg_mc_samples=2000,
+        method=None,
     ):
         """
         Parameters
@@ -3328,6 +3330,12 @@ class ExpectedImprovement:
         self.be_theta = best_error_metrics[1]
         self.best_error_x = best_error_metrics[2]
         self.samples_mc_sg = sg_mc_samples
+        # Acquisition computation strategy, selected at construction: method=None uses the
+        # standard (objective-GP) EI; a GPBOMethod selects the emulator EI variant it names.
+        assert method is None or isinstance(
+            method, GPBOMethod
+        ), "method must be a GPBOMethod or None"
+        self.method = method
 
         self.rng_rand = np.random.default_rng(self.seed)
         if self.seed is not None:
@@ -3420,7 +3428,23 @@ class ExpectedImprovement:
 
         return random_vars
 
-    def type_1(self):
+    def compute(self):
+        """
+        Compute expected improvement using the strategy selected at construction.
+
+        Dispatches to the standard (objective-GP) calculation when no ``method`` was
+        given, or to the emulator calculation for the ``method`` that was constructed.
+
+        Returns
+        -------
+        ei : np.ndarray
+        ei_term_df : pd.DataFrame
+        """
+        if self.method is None:
+            return self.__compute_standard()
+        return self.__compute_emulator()
+
+    def __compute_standard(self):
         """
         Calculates expected improvement of type 1 (standard) GPBO given gp_mean, gp_var, and best_error data
 
@@ -3486,14 +3510,9 @@ class ExpectedImprovement:
             )
         return ei, ei_term_df
 
-    def type_2(self, method):
+    def __compute_emulator(self):
         """
-        Calculates expected improvement of type 2 (emulator) GPBO
-
-        Parameters
-        ----------
-        method: GPBOMethod
-            Fully defined methods class which determines which method will be used
+        Calculates expected improvement of type 2 (emulator) GPBO for the constructed method
 
         Returns
         -------
@@ -3511,7 +3530,7 @@ class ExpectedImprovement:
         assert isinstance(
             self.best_error_x, np.ndarray
         ), "best_error_metrics[1] must be np.ndarray for type 2 ei calculations"
-        assert isinstance(method, GPBOMethod), "method must be type GPBOMethod"
+        assert isinstance(self.method, GPBOMethod), "method must be type GPBOMethod"
         # Num thetas = #gp mean pts/number of x_vals for Type 2
         num_thetas = int(len(self.gp_mean) / self.exp_data.n_x)
         # Define n as the number of x values
@@ -3528,23 +3547,23 @@ class ExpectedImprovement:
 
             # Calculate ei for a given theta (ei for all x over each theta)
 
-            if method.method_name.value == 3:  # 2A
+            if self.method.method_name.value == 3:  # 2A
                 # Calculate ei for a given theta (ei for all x over each theta)
                 ei[i], row_data = self.__calc_ei_emulator(
                     gp_mean_i, gp_var_i, self.exp_data.y_vals
                 )
 
-            elif method.method_name.value == 4:  # 2B
+            elif self.method.method_name.value == 4:  # 2B
                 ei[i], row_data = self.__calc_ei_log_emulator(
                     gp_mean_i, gp_var_i, self.exp_data.y_vals
                 )
 
-            elif method.method_name.value == 5:  # 2C
+            elif self.method.method_name.value == 5:  # 2C
                 ei[i], row_data = self.__calc_ei_sparse(
                     gp_mean_i, gp_var_i, self.exp_data.y_vals
                 )
 
-            elif method.method_name.value == 6:  # 2D
+            elif self.method.method_name.value == 6:  # 2D
                 ei[i], row_data = self.__calc_ei_mc(
                     gp_mean_i, gp_var_i, self.exp_data.y_vals
                 )
