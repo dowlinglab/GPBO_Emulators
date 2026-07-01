@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Example: run a case study, then analyze + plot the results — all without signac.
 
-Demonstrates the signac-free analysis path added in the refactor: save BO_Results to a
+Demonstrates the signac-free analysis path added in the refactor: save BOResults to a
 plain directory, wrap it in a ``JobContext`` (a lightweight stand-in for a signac job that
 just exposes ``.sp`` and ``.fn()``), and use ``General_Analysis`` to tabulate results.
 Also plots best-SSE vs BO iteration with matplotlib.

@@ -54,7 +54,7 @@ def apply_patch(kind):
 def build_and_run(cs_val, meth_val, iters, runs, retrain_gp=25, reopt_obj=25):
     from bo_methods_lib.GPBO_Classes_New import (
         MethodName, EpSchedule, Kernel, GenMethod,
-        GPBOMethod, Exploration_Bias, CaseStudyParameters, GPBO_Driver,
+        GPBOMethod, ExplorationBias, CaseStudyParameters, GPBODriver,
     )
     from bo_methods_lib.GPBO_Class_fxns import (
         simulator_helper_test_fxns, get_cs_class_from_val,
@@ -65,14 +65,14 @@ def build_and_run(cs_val, meth_val, iters, runs, retrain_gp=25, reopt_obj=25):
     nx = NUM_X_DATA[cs_val]; xv = X_VALS.get(cs_val)
     sim = simulator_helper_test_fxns(cs_val, 0, None, SIM_SEED)
     exp = sim.gen_exp_data(nx, gmx, xv, 0.01)
-    ep = Exploration_Bias(1, None, ep_enum, None, None, None, None, None, None, None)
+    ep = ExplorationBias(1, None, ep_enum, None, None, None, None, None, None, None)
     nth = len(sim.indices_to_consider) * 10
     simd = sim.gen_sim_data(nth, nx, gmt, gmx, 1.0, SIM_SEED, False, xv, w_noise=False)
     ssed = sim.sim_data_to_sse_sim_data(method, simd, exp, 1.0, False)
     name = get_cs_class_from_val(cs_val).name
     csp = CaseStudyParameters(name, 1, 1.0, True, kernel, None, None, retrain_gp, reopt_obj,
                               False, iters, runs, False, None, RUN_SEED, 1e-7, 1e-7, True, False)
-    drv = GPBO_Driver(csp, method, sim, exp, simd, ssed, None, None, None, ep, gmt)
+    drv = GPBODriver(csp, method, sim, exp, simd, ssed, None, None, None, ep, gmt)
     res, _ = drv.run_bo_restarts(job=None)
     out_runs = []
     for i, r in enumerate(res):

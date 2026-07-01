@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Capture golden regression baseline across all 11 case studies.
 
-Runs GPBO_Driver.run_bo_restarts(job=None) (signac-free) with a small fixed budget
+Runs GPBODriver.run_bo_restarts(job=None) (signac-free) with a small fixed budget
 and fixed seeds, recording the final best-theta / best-SSE per (case study, method).
 Each run is isolated in try/except so one failure does not halt the sweep.
 
@@ -21,7 +21,7 @@ warnings.simplefilter("ignore")
 import numpy as np
 from bo_methods_lib.GPBO_Classes_New import (
     MethodName, EpSchedule, Kernel, GenMethod,
-    GPBOMethod, Exploration_Bias, CaseStudyParameters, GPBO_Driver,
+    GPBOMethod, ExplorationBias, CaseStudyParameters, GPBODriver,
 )
 from bo_methods_lib.GPBO_Class_fxns import (
     simulator_helper_test_fxns, get_cs_class_from_val,
@@ -65,7 +65,7 @@ def run_one(cs_val, meth_val, iters, runs):
 
     simulator = simulator_helper_test_fxns(cs_val, NOISE_MEAN, NOISE_STD, SIM_SEED)
     exp_data = simulator.gen_exp_data(num_x_data, gen_meth_x, x_vals, NOISE_STD_PCT)
-    ep_bias = Exploration_Bias(EP0, None, ep_enum, None, None, None, None, None, None, None)
+    ep_bias = ExplorationBias(EP0, None, ep_enum, None, None, None, None, None, None, None)
 
     num_theta_data = len(simulator.indices_to_consider) * NUM_THETA_MULT
     sim_data = simulator.gen_sim_data(
@@ -80,7 +80,7 @@ def run_one(cs_val, meth_val, iters, runs):
         RETRAIN_GP, REOPT_OBJ, GEN_HEAT_MAP, iters, runs,
         SAVE_DATA, None, RUN_SEED, OBJ_TOL, EI_TOL, GET_Y_SSE, GEN_Y_W_NOISE,
     )
-    driver = GPBO_Driver(
+    driver = GPBODriver(
         cs_params, method, simulator, exp_data, sim_data, sim_sse_data,
         None, None, None, ep_bias, gen_meth_theta,
     )

@@ -1648,10 +1648,10 @@ class General_Analysis:
             ep_at_iter = (
                 loaded_results[run_num].results_df["Exploration Bias"].iloc[bo_iter]
             )
-            ep_bias = Exploration_Bias(
+            ep_bias = ExplorationBias(
                 None, ep_at_iter, ep_method, None, None, None, None, None, None, None
             )
-            driver = GPBO_Driver(
+            driver = GPBODriver(
                 cs_params,
                 method,
                 simulator,

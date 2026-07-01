@@ -1,7 +1,7 @@
 """Shared helper for the bo_methods_lib examples.
 
 Encapsulates the minimal, signac-free recipe for running emulator GPBO on one of the
-paper's case studies via ``GPBO_Driver.run_bo_restarts(job=None)``. Each ``run_*.py``
+paper's case studies via ``GPBODriver.run_bo_restarts(job=None)``. Each ``run_*.py``
 example sets a case study + method and calls :func:`run_case_study`; see
 ``run_simple_linear.py`` for the same recipe written out inline (the teaching example).
 
@@ -14,9 +14,9 @@ from bo_methods_lib.GPBO_Classes_New import (
     Kernel,
     GenMethod,
     GPBOMethod,
-    Exploration_Bias,
+    ExplorationBias,
     CaseStudyParameters,
-    GPBO_Driver,
+    GPBODriver,
 )
 from bo_methods_lib.GPBO_Class_fxns import (
     simulator_helper_test_fxns,
@@ -82,8 +82,8 @@ def run_case_study(cs_num, method_val=4, iters=10, runs=1, seed=1,
 
     Returns
     -------
-    (gpbo_res_simple, gpbo_res_GP) : tuple of lists of BO_Results
-        The per-restart results (see BO_Results). ``run_bo_restarts(job=None)`` keeps
+    (gpbo_res_simple, gpbo_res_GP) : tuple of lists of BOResults
+        The per-restart results (see BOResults). ``run_bo_restarts(job=None)`` keeps
         everything in memory — no files are written and signac is not involved.
     """
     if cs_num not in CASE_STUDIES:
@@ -109,14 +109,14 @@ def run_case_study(cs_num, method_val=4, iters=10, runs=1, seed=1,
     sim_sse_data = simulator.sim_data_to_sse_sim_data(method, sim_data, exp_data, 1.0, False)
 
     # 3. Exploration bias (constant alpha = 1) and case study parameters
-    ep_bias = Exploration_Bias(1, None, EpSchedule(1), None, None, None, None, None, None, None)
+    ep_bias = ExplorationBias(1, None, EpSchedule(1), None, None, None, None, None, None, None)
     cs_params = CaseStudyParameters(
         get_cs_class_from_val(cs_num).name, 1, 1.0, True, kernel, None, None,
         retrain_gp, reopt_obj, False, iters, runs, False, None, seed, 1e-7, 1e-7, True, False,
     )
 
     # 4. Driver + run (job=None => no signac, results returned in memory)
-    driver = GPBO_Driver(
+    driver = GPBODriver(
         cs_params, method, simulator, exp_data, sim_data, sim_sse_data,
         None, None, None, ep_bias, gen_meth_theta,
     )

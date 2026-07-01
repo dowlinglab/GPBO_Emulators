@@ -25,7 +25,7 @@ import scipy
 import matplotlib.pyplot as plt
 
 # GP library backend (gpflow/TensorFlow are imported lazily by the backend, only when a
-# GP_Emulator is actually constructed — see gp_backend/).
+# GPEmulator is actually constructed — see gp_backend/).
 from .gp_backend import get_backend
 
 
@@ -1470,7 +1470,7 @@ class Data:
         test_idx = all_idx[len_train_idc:]
 
         return train_idx, test_idx
-class GP_Emulator:
+class GPEmulator:
     """
     The base class for Gaussian Processes used in this workflow
 
@@ -1519,7 +1519,7 @@ class GP_Emulator:
         gp_val_data: Data
             The validation data for the GP. None if not saving validation data
         cand_data: Data
-            Candidate theta value for evaluation with GPBO_Driver.opt_with_scipy()
+            Candidate theta value for evaluation with GPBODriver.opt_with_scipy()
         kernel: Kernel
             Determines which GP Kerenel to use
         lenscl: float or None
@@ -1541,7 +1541,7 @@ class GP_Emulator:
         __feature_val_data: np.ndarray
             The feature data for the validation data in ndarray form
         __feature_cand_data: np.ndarray
-            The feature data for the candidate theta data in ndarray. Used with GPBO_Driver.__opt_with_scipy()
+            The feature data for the candidate theta data in ndarray. Used with GPBODriver.__opt_with_scipy()
 
         Raises
         ------
@@ -1616,7 +1616,7 @@ class GP_Emulator:
         self.__feature_cand_data = None  # Added using child class
 
         # Resolve the GP library backend (gpflow by default). Selecting it here keeps the
-        # heavy gpflow/TF import lazy: it only happens when a GP_Emulator is constructed.
+        # heavy gpflow/TF import lazy: it only happens when a GPEmulator is constructed.
         # Override by setting the `gp_package` class/instance attribute before construction.
         self._backend = get_backend(getattr(self, "gp_package", "gpflow"))
 
@@ -2330,7 +2330,7 @@ class GP_Emulator:
         return cand_gp_mean, cand_var_return
 
 
-class Type_1_GP_Emulator(GP_Emulator):
+class Type1GPEmulator(GPEmulator):
     """
     The base class for Gaussian Processes
     Parameters
@@ -2384,7 +2384,7 @@ class Type_1_GP_Emulator(GP_Emulator):
         gp_val_data: Data
             The validation data for the GP. None if not saving validation data
         cand_data: Data
-            Candidate theta value for evaluation with GPBO_Driver.opt_with_scipy()
+            Candidate theta value for evaluation with GPBODriver.opt_with_scipy()
         train_data: Data
             The training data for the GP
         test_data: Data
@@ -2410,7 +2410,7 @@ class Type_1_GP_Emulator(GP_Emulator):
         feature_val_data: np.ndarray
             The feature data for the validation data in ndarray form
         feature_cand_data: np.ndarray
-            The feature data for the candidate theta data in ndarray. Used with GPBO_Driver.__opt_with_scipy()
+            The feature data for the candidate theta data in ndarray. Used with GPBODriver.__opt_with_scipy()
 
         Raises
         ------
@@ -2418,7 +2418,7 @@ class Type_1_GP_Emulator(GP_Emulator):
             If any of the inputs are not of the correct type or value
         """
         # Constructor method
-        # Inherit objects from GP_Emulator Base Class
+        # Inherit objects from GPEmulator Base Class
         super().__init__(
             gp_sim_data,
             gp_val_data,
@@ -2585,7 +2585,7 @@ class Type_1_GP_Emulator(GP_Emulator):
         )
         self.test_data = test_data
 
-        # Set training and validation data features in GP_Emulator base class
+        # Set training and validation data features in GPEmulator base class
         feature_train_data = self.featurize_data(train_data)
         feature_test_data = self.featurize_data(test_data)
 
@@ -2841,7 +2841,7 @@ class Type_1_GP_Emulator(GP_Emulator):
             Simulated data to evaluate ei for
         exp_data: Data
             Experimental data to evaluate ei with
-        ep_bias: Exploration_Bias
+        ep_bias: ExplorationBias
             The exploration bias class
         best_error_metrics: tuple(float, np.ndarray, np.ndarray)
             The best error, best error parameter set, and best_error_x values of the method. Hint use calc_best_error()
@@ -2858,7 +2858,7 @@ class Type_1_GP_Emulator(GP_Emulator):
         This function also sets sim_data.acq to the expected improvement
         """
         # Call instance of expected improvement class
-        ei_class = Expected_Improvement(
+        ei_class = ExpectedImprovement(
             ep_bias,
             sim_data.gp_mean,
             sim_data.gp_covar,
@@ -2884,7 +2884,7 @@ class Type_1_GP_Emulator(GP_Emulator):
             Data to evaluate ei for
         exp_data: Data
             The experimental data to evaluate ei with
-        ep_bias: Exploration_Bias
+        ep_bias: ExplorationBias
             The exploration bias class
         best_error_metrics: tuple(float, np.ndarray, np.ndarray)
             The best error, best error parameter set, and  best_error_x values of the method. Hint: use calc_best_error()
@@ -2904,7 +2904,7 @@ class Type_1_GP_Emulator(GP_Emulator):
         assert isinstance(misc_data, Data), "misc_data must be type Data"
         assert isinstance(exp_data, Data), "exp_data must be type Data"
         assert isinstance(
-            ep_bias, Exploration_Bias
+            ep_bias, ExplorationBias
         ), "ep_bias must be type Exploration_bias"
         assert (
             isinstance(best_error_metrics, tuple) and len(best_error_metrics) == 3
@@ -2922,7 +2922,7 @@ class Type_1_GP_Emulator(GP_Emulator):
         ----------
         exp_data: Data
             The experimental data to evaluate ei with
-        ep_bias: Exploration_Bias
+        ep_bias: ExplorationBias
             The exploration bias class
         best_error_metrics: tuple(float, np.ndarray, np.ndarray)
             The best error, best error parameter set, and  best_error_x values of the method. Hint: use calc_best_error()
@@ -2942,7 +2942,7 @@ class Type_1_GP_Emulator(GP_Emulator):
         assert isinstance(self.test_data, Data), "self.test_data must be type Data"
         assert isinstance(exp_data, Data), "exp_data must be type Data"
         assert isinstance(
-            ep_bias, Exploration_Bias
+            ep_bias, ExplorationBias
         ), "ep_bias must be type Exploration_bias"
         assert (
             isinstance(best_error_metrics, tuple) and len(best_error_metrics) == 3
@@ -2960,7 +2960,7 @@ class Type_1_GP_Emulator(GP_Emulator):
         ----------
         exp_data: Data
             The experimental data to evaluate ei with
-        ep_bias: Exploration_Bias
+        ep_bias: ExplorationBias
             The exploration bias class
         best_error_metrics: tuple(float, np.ndarray, np.ndarray)
             The best error, best error parameter set, and  best_error_x values of the method. Hint: use calc_best_error()
@@ -2980,7 +2980,7 @@ class Type_1_GP_Emulator(GP_Emulator):
         assert isinstance(self.gp_val_data, Data), "self.gp_val_data must be type Data"
         assert isinstance(exp_data, Data), "exp_data must be type Data"
         assert isinstance(
-            ep_bias, Exploration_Bias
+            ep_bias, ExplorationBias
         ), "ep_bias must be type Exploration_bias"
         assert (
             isinstance(best_error_metrics, tuple) and len(best_error_metrics) == 3
@@ -2999,7 +2999,7 @@ class Type_1_GP_Emulator(GP_Emulator):
         ----------
         exp_data: Data
             The experimental data to evaluate ei with
-        ep_bias: Exploration_Bias
+        ep_bias: ExplorationBias
             The exploration bias class
         best_error_metrics: tuple(float, np.ndarray, np.ndarray)
             The best error, best error parameter set, and  best_error_x values of the method. Hint: use calc_best_error()
@@ -3019,7 +3019,7 @@ class Type_1_GP_Emulator(GP_Emulator):
         assert isinstance(self.cand_data, Data), "self.cand_data must be type Data"
         assert isinstance(exp_data, Data), "exp_data must be type Data"
         assert isinstance(
-            ep_bias, Exploration_Bias
+            ep_bias, ExplorationBias
         ), "ep_bias must be type Exploration_bias"
         assert (
             isinstance(best_error_metrics, tuple) and len(best_error_metrics) == 3
@@ -3072,7 +3072,7 @@ class Type_1_GP_Emulator(GP_Emulator):
         self.feature_train_data = feature_train_data
 
 
-class Type_2_GP_Emulator(GP_Emulator):
+class Type2GPEmulator(GPEmulator):
     """
     The base class for Gaussian Processes
     Parameters
@@ -3125,7 +3125,7 @@ class Type_2_GP_Emulator(GP_Emulator):
         gp_val_data: Data
             The validation data for the GP. None if not saving validation data
         cand_data: Data
-            Candidate theta value for evaluation with GPBO_Driver.opt_with_scipy()
+            Candidate theta value for evaluation with GPBODriver.opt_with_scipy()
         train_data: Data
             The training data for the GP
         testing_data: Data
@@ -3151,7 +3151,7 @@ class Type_2_GP_Emulator(GP_Emulator):
         feature_val_data: np.ndarray
             The feature data for the validation data in ndarray form
         feature_cand_data: np.ndarray
-            The feature data for the candidate theta data in ndarray. Used with GPBO_Driver.__opt_with_scipy()
+            The feature data for the candidate theta data in ndarray. Used with GPBODriver.__opt_with_scipy()
 
         Raises
         ------
@@ -3159,7 +3159,7 @@ class Type_2_GP_Emulator(GP_Emulator):
             If any of the required parameters are missing or not of the correct type or value
         """
         # Constructor method
-        # Inherit objects from GP_Emulator Base Class
+        # Inherit objects from GPEmulator Base Class
         super().__init__(
             gp_sim_data,
             gp_val_data,
@@ -3359,7 +3359,7 @@ class Type_2_GP_Emulator(GP_Emulator):
         )
         self.test_data = test_data
 
-        # Set training and validation data features in GP_Emulator base class
+        # Set training and validation data features in GPEmulator base class
         feature_train_data = self.featurize_data(train_data)
         feature_test_data = self.featurize_data(test_data)
 
@@ -3778,7 +3778,7 @@ class Type_2_GP_Emulator(GP_Emulator):
             Data to evaluate ei for
         exp_data: Data
             The experimental data to evaluate ei with
-        ep_bias: Exploration_Bias, The exploration bias class
+        ep_bias: ExplorationBias, The exploration bias class
         best_error_metrics: tuple(float, np.ndarray, np.ndarray)
             the best error (sse), best error parameter set, and best_error_x (squared error) values of the method. Hint: use calc_best_error()
         method: Method class
@@ -3811,7 +3811,7 @@ class Type_2_GP_Emulator(GP_Emulator):
                 isinstance(sg_mc_samples, int) and sg_mc_samples > 0
             ), "sg_mc_samples must be positive int for sparse grid and Monte Carlo methods"
         # Call instance of expected improvement class
-        ei_class = Expected_Improvement(
+        ei_class = ExpectedImprovement(
             ep_bias,
             sim_data.gp_mean,
             sim_data.gp_covar,
@@ -3845,7 +3845,7 @@ class Type_2_GP_Emulator(GP_Emulator):
             Data to evaluate ei for
         exp_data: Data
             The experimental data to evaluate ei with
-        ep_bias: Exploration_Bias
+        ep_bias: ExplorationBias
             The exploration bias class
         best_error_metrics: tuple(float, np.ndarray, np.ndarray)
             The best error (sse), best error parameter set, and best_error_x (squared error) values of the method. Hint: use calc_best_error()
@@ -3873,7 +3873,7 @@ class Type_2_GP_Emulator(GP_Emulator):
         assert isinstance(misc_data, Data), "misc_data must be type Data"
         assert isinstance(exp_data, Data), "exp_data must be type Data"
         assert isinstance(
-            ep_bias, Exploration_Bias
+            ep_bias, ExplorationBias
         ), "ep_bias must be type Exploration_bias"
         assert (
             isinstance(best_error_metrics, tuple) and len(best_error_metrics) == 3
@@ -3909,7 +3909,7 @@ class Type_2_GP_Emulator(GP_Emulator):
             Data to evaluate ei for
         exp_data: Data
             The experimental data to evaluate ei with
-        ep_bias: Exploration_Bias
+        ep_bias: ExplorationBias
             The exploration bias class
         best_error_metrics: tuple(float, np.ndarray, np.ndarray)
             The best error (sse), best error parameter set, and best_error_x (squared error) values of the method. Hint: use calc_best_error()
@@ -3937,7 +3937,7 @@ class Type_2_GP_Emulator(GP_Emulator):
         assert isinstance(self.test_data, Data), "self.test_data must be type Data"
         assert isinstance(exp_data, Data), "exp_data must be type Data"
         assert isinstance(
-            ep_bias, Exploration_Bias
+            ep_bias, ExplorationBias
         ), "ep_bias must be type Exploration_bias"
         assert (
             isinstance(best_error_metrics, tuple) and len(best_error_metrics) == 3
@@ -3971,7 +3971,7 @@ class Type_2_GP_Emulator(GP_Emulator):
             Simualted data to evaluate ei for
         exp_data: Data
             The experimental data to evaluate ei with
-        ep_bias: Exploration_Bias
+        ep_bias: ExplorationBias
             The exploration bias class
         best_error_metrics: tuple(float, np.ndarray, np.ndarray)
             The best error (sse), best error parameter set, and best_error_x (squared error) values of the method
@@ -3995,7 +3995,7 @@ class Type_2_GP_Emulator(GP_Emulator):
         assert isinstance(self.gp_val_data, Data), "self.gp_val_data must be type Data"
         assert isinstance(exp_data, Data), "exp_data must be type Data"
         assert isinstance(
-            ep_bias, Exploration_Bias
+            ep_bias, ExplorationBias
         ), "ep_bias must be type Exploration_bias"
         assert (
             isinstance(best_error_metrics, tuple) and len(best_error_metrics) == 3
@@ -4036,7 +4036,7 @@ class Type_2_GP_Emulator(GP_Emulator):
             Simualted data to evaluate ei for
         exp_data: Data
             The experimental data to evaluate ei with
-        ep_bias: Exploration_Bias
+        ep_bias: ExplorationBias
             The exploration bias class
         best_error_metrics: tuple(float, np.ndarray, np.ndarray)
             The best error (sse), best error parameter set, and best_error_x (squared error) values of the method
@@ -4060,7 +4060,7 @@ class Type_2_GP_Emulator(GP_Emulator):
         assert isinstance(self.cand_data, Data), "self.cand_data must be type Data"
         assert isinstance(exp_data, Data), "exp_data must be type Data"
         assert isinstance(
-            ep_bias, Exploration_Bias
+            ep_bias, ExplorationBias
         ), "ep_bias must be type Exploration_bias"
         assert (
             isinstance(best_error_metrics, tuple) and len(best_error_metrics) == 3
@@ -4131,7 +4131,7 @@ class Type_2_GP_Emulator(GP_Emulator):
 
 
 ##Again, composition instead of inheritance
-class Expected_Improvement:
+class ExpectedImprovement:
     """
     The base class for acquisition functions
     Parameters
@@ -4165,7 +4165,7 @@ class Expected_Improvement:
         """
         Parameters
         ----------
-        ep_bias: Exploration_Bias
+        ep_bias: ExplorationBias
             Class with information of exploration bias parameter
         gp_mean: tensor
             The GP model's mean
@@ -4191,12 +4191,12 @@ class Expected_Improvement:
             isinstance(arr, np.ndarray) for arr in (gp_mean, gp_covar, exp_data.y_vals)
         ), "gp_mean, gp_var, and exp_data.y_vals must be ndarrays"
         assert isinstance(
-            ep_bias, Exploration_Bias
-        ), "ep_bias must be instance of Exploration_Bias"
+            ep_bias, ExplorationBias
+        ), "ep_bias must be instance of ExplorationBias"
         assert isinstance(exp_data, Data), "exp_data must be instance of Data"
         assert isinstance(
             best_error_metrics[0], (float, int)
-        ), "best_error_metrics[0] must be float or int. Calculate with GP_Emulator.calc_best_error()"
+        ), "best_error_metrics[0] must be float or int. Calculate with GPEmulator.calc_best_error()"
         assert isinstance(
             best_error_metrics[1], np.ndarray
         ), "best_error_metrics[1] must be np.ndarray"
@@ -5005,7 +5005,7 @@ class Expected_Improvement:
         return ci_percentile
 
 
-class Exploration_Bias:
+class ExplorationBias:
     """
     Base class for methods of calculating explroation bias at each bo iter
 
@@ -5134,7 +5134,7 @@ class Exploration_Bias:
 
         Notes
         --------
-        Sets the current exploration parameter self.ep_curr, but does not return anything. Use Exploration_Bias.ep_curr() to return it
+        Sets the current exploration parameter self.ep_curr, but does not return anything. Use ExplorationBias.ep_curr() to return it
 
         """
         # Set ep0 and ep_f to the max if they are too large
@@ -5276,7 +5276,7 @@ class Exploration_Bias:
         return ep
 
 
-class BO_Results:
+class BOResults:
     """
     The base class for storing important BO Results
 
@@ -5306,7 +5306,7 @@ class BO_Results:
             Class containing the Simulator class information
         exp_data_class: Data
             The experimental data for the workflow
-        list_gp_emulator_class: list(GP_Emulator)
+        list_gp_emulator_class: list(GPEmulator)
             Contains all gp_emulator information at each BO iter
         results_df: pd.DataFrame
             Dataframe including the values pertinent to BO for all BO runs
@@ -5322,8 +5322,8 @@ class BO_Results:
         assert isinstance(exp_data_class, Data) or exp_data_class is None, "exp_data_class must be an instance of Data or None"
         assert isinstance(list_gp_emulator_class, list) or list_gp_emulator_class is None, "list_gp_emulator_class must be a list or None"
         if list_gp_emulator_class is not None:
-            assert all(isinstance(gp_emulator, (Type_1_GP_Emulator, Type_2_GP_Emulator)) for gp_emulator in 
-                   list_gp_emulator_class), "entries of list list_gp_emulator_class must be Type_1_GP_Emulator or Type_2_GP_Emulator"
+            assert all(isinstance(gp_emulator, (Type1GPEmulator, Type2GPEmulator)) for gp_emulator in 
+                   list_gp_emulator_class), "entries of list list_gp_emulator_class must be Type1GPEmulator or Type2GPEmulator"
         assert isinstance(results_df, pd.DataFrame) or results_df is None, "results_df must be a pandas DataFrame or None"
         assert isinstance(max_ei_details_df, pd.DataFrame) or max_ei_details_df is None, "max_ei_details_df must be a pandas DataFrame or None"
         assert isinstance(why_term, (str, int)) or why_term is None, "why_term must be a string, int, or None"
@@ -5339,7 +5339,7 @@ class BO_Results:
         self.heat_map_data_dict = heat_map_data_dict
 
 
-class GPBO_Driver:
+class GPBODriver:
     """
     The base class for running the GPBO Workflow
 
@@ -5397,9 +5397,9 @@ class GPBO_Driver:
             Validation data containing at least val_data.theta_vals, val_data.x_vals, and val_data.y_vals
         val_sse_data: Data or None
             Validation data containing at least val_sse_data.theta_vals, val_sse_data.x_vals, and val_sse_data.y_vals
-        gp_emulator: GP_Emulator
+        gp_emulator: GPEmulator
             Class containing gp_emulator data (set after training)
-        ep_bias: Exploration_Bias class
+        ep_bias: ExplorationBias class
             Class containing exploration parameter info
         gen_meth_theta: GenMethod or None
             The method by which simulation data is generated. For heat map making
@@ -5428,12 +5428,12 @@ class GPBO_Driver:
             isinstance(val_sse_data, Data) or val_sse_data is None
         ), "val_sse_data must be instance of Data or None"
         assert (
-            isinstance(gp_emulator, (Type_1_GP_Emulator, Type_2_GP_Emulator))
+            isinstance(gp_emulator, (Type1GPEmulator, Type2GPEmulator))
             or gp_emulator is None
-        ), "gp_emulator must be instance of Type_1_GP_Emulator, Type_2_GP_Emulator, or None"
+        ), "gp_emulator must be instance of Type1GPEmulator, Type2GPEmulator, or None"
         assert isinstance(
-            ep_bias, Exploration_Bias
-        ), "ep_bias must be instance of Exploration_Bias"
+            ep_bias, ExplorationBias
+        ), "ep_bias must be instance of ExplorationBias"
         assert isinstance(
             gen_meth_theta, GenMethod
         ), "gen_meth_theta must be instance of GenMethod"
@@ -5461,11 +5461,11 @@ class GPBO_Driver:
         "Makes BO results from minimum data"
 
         # Set results for all compiled iterations for that run
-        bo_results_res = BO_Results(
+        bo_results_res = BOResults(
             None, None, self.exp_data, None, results_df, None, why_term, None
         )
 
-        bo_results_GPs = BO_Results(
+        bo_results_GPs = BOResults(
             None,
             None,
             None,
@@ -5484,10 +5484,10 @@ class GPBO_Driver:
 
         Returns
         --------
-        gp_emulator: GP_Emulator
+        gp_emulator: GPEmulator
             Class for the GP emulator
         """
-        # Determine Emulator Status, set gp_data data, and ininitalize correct GP_Emulator child class
+        # Determine Emulator Status, set gp_data data, and ininitalize correct GPEmulator child class
         if self.method.emulator == False:
             all_gp_data = self.sim_sse_data
             all_val_data = self.val_sse_data
@@ -5500,7 +5500,7 @@ class GPBO_Driver:
             else:
                 noise_std = None
 
-            gp_emulator = Type_1_GP_Emulator(
+            gp_emulator = Type1GPEmulator(
                 all_gp_data,
                 all_val_data,
                 None,
@@ -5524,7 +5524,7 @@ class GPBO_Driver:
             noise_std = (
                 self.simulator.noise_std
             )  # Yexp_std is exactly the noise_std of the GP Kernel
-            gp_emulator = Type_2_GP_Emulator(
+            gp_emulator = Type2GPEmulator(
                 all_gp_data,
                 all_val_data,
                 None,
@@ -5946,8 +5946,8 @@ class GPBO_Driver:
             Heat map data for each set of 2 parameters indexed by parameter name tuple ("param_1,param_2")
         """
         assert isinstance(
-            self.gp_emulator, (Type_1_GP_Emulator, Type_2_GP_Emulator)
-        ), "self.gp_emulator must be instance of Type_1_GP_Emulator or Type_2_GP_Emulator"
+            self.gp_emulator, (Type1GPEmulator, Type2GPEmulator)
+        ), "self.gp_emulator must be instance of Type1GPEmulator or Type2GPEmulator"
         assert isinstance(
             self.gp_emulator.gp_sim_data, Data
         ), "self.gp_emulator.gp_sim_data must be an instance of Data!"
@@ -6172,7 +6172,7 @@ class GPBO_Driver:
             Dataframe containing the results from the GPBO Workflow for iteration
         iter_max_ei_terms: pd.DataFrame or None
             Contains ei calculation terms for max ei parameter set if self.cs_params.save_data
-        gp_emulator_curr: GP_Emulator
+        gp_emulator_curr: GPEmulator
             The class used for this iteration of the GPBO workflow
         """
         # Start timer
@@ -6386,7 +6386,7 @@ class GPBO_Driver:
             Dataframe containing the results from the GPBO Workflow for all iterations
         max_ei_details_df: pd.DataFrame
             Contains ei data for max ei parameter sets for each bo iter if self.cs_params.save_data
-        list_gp_emulator_class: list(GP_Emulator)
+        list_gp_emulator_class: list(GPEmulator)
             The classes used for all iterations of the GPBO workflow
         why_term: str
             String containing reasons for bo algorithm termination
@@ -6619,14 +6619,14 @@ class GPBO_Driver:
 
         Returns
         --------
-        bo_results_res: BO_Results
+        bo_results_res: BOResults
             Includes table of results, exp_Data and why term for the GPBO workflow
-        bo_results_GPs: BO_Results
+        bo_results_GPs: BOResults
             Includes the GP emulator classes used and max ei details for each iteration of the BO workflow
 
         Notes
         ------
-        Two instances of BO_Results are used since opening the GP files is often tedious and we may not need to open them to analyze the results
+        Two instances of BOResults are used since opening the GP files is often tedious and we may not need to open them to analyze the results
         """
         
         #If a results object for this run exists, load it
@@ -6678,9 +6678,9 @@ class GPBO_Driver:
 
         Returns
         --------
-        gpbo_res_simple: list(BO_Results)
+        gpbo_res_simple: list(BOResults)
             Includes the most relevant results related to a set of BO iters for all restarts
-        gpbo_res_GP: list(BO_Results)
+        gpbo_res_GP: list(BOResults)
             Includes the GP emulator classes used and max ei details for each iteration of the BO workflow
 
         Notes

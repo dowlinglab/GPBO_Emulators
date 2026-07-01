@@ -15,7 +15,7 @@ import numpy as np
 
 from bo_methods_lib.GPBO_Classes_New import (
     MethodName, EpSchedule, Kernel, GenMethod,
-    GPBOMethod, Exploration_Bias, CaseStudyParameters, GPBO_Driver,
+    GPBOMethod, ExplorationBias, CaseStudyParameters, GPBODriver,
 )
 from bo_methods_lib.GPBO_Class_fxns import simulator_helper_test_fxns, get_cs_class_from_val
 
@@ -44,7 +44,7 @@ def main():
     sim_sse_data = simulator.sim_data_to_sse_sim_data(method, sim_data, exp_data, 1.0, False)
 
     # --- 4. Exploration bias (constant alpha = 1: balanced explore/exploit).
-    ep_bias = Exploration_Bias(1, None, EpSchedule(1), None, None, None, None, None, None, None)
+    ep_bias = ExplorationBias(1, None, EpSchedule(1), None, None, None, None, None, None, None)
 
     # --- 5. Case study / BO parameters. Positional args (see CaseStudyParameters):
     #     name, ep0, sep_fact, normalize, kernel, lenscl, outputscl, retrain_GP,
@@ -57,7 +57,7 @@ def main():
     )
 
     # --- 6. Driver and run. job=None => signac-free; results are returned in memory.
-    driver = GPBO_Driver(
+    driver = GPBODriver(
         cs_params, method, simulator, exp_data, sim_data, sim_sse_data,
         None, None, None, ep_bias, GenMethod(1),
     )
