@@ -2229,7 +2229,7 @@ class GPEmulator:
         return cand_gp_mean, cand_var_return
 
 
-class Type1GPEmulator(GPEmulator):
+class ObjectiveGP(GPEmulator):
     """
     The base class for Gaussian Processes
     Parameters
@@ -2971,7 +2971,7 @@ class Type1GPEmulator(GPEmulator):
         self.feature_train_data = feature_train_data
 
 
-class Type2GPEmulator(GPEmulator):
+class EmulatorGP(GPEmulator):
     """
     The base class for Gaussian Processes
     Parameters
@@ -5221,8 +5221,8 @@ class BOResults:
         assert isinstance(exp_data_class, Data) or exp_data_class is None, "exp_data_class must be an instance of Data or None"
         assert isinstance(list_gp_emulator_class, list) or list_gp_emulator_class is None, "list_gp_emulator_class must be a list or None"
         if list_gp_emulator_class is not None:
-            assert all(isinstance(gp_emulator, (Type1GPEmulator, Type2GPEmulator)) for gp_emulator in 
-                   list_gp_emulator_class), "entries of list list_gp_emulator_class must be Type1GPEmulator or Type2GPEmulator"
+            assert all(isinstance(gp_emulator, (ObjectiveGP, EmulatorGP)) for gp_emulator in 
+                   list_gp_emulator_class), "entries of list list_gp_emulator_class must be ObjectiveGP or EmulatorGP"
         assert isinstance(results_df, pd.DataFrame) or results_df is None, "results_df must be a pandas DataFrame or None"
         assert isinstance(max_ei_details_df, pd.DataFrame) or max_ei_details_df is None, "max_ei_details_df must be a pandas DataFrame or None"
         assert isinstance(why_term, (str, int)) or why_term is None, "why_term must be a string, int, or None"
@@ -5327,9 +5327,9 @@ class GPBODriver:
             isinstance(val_sse_data, Data) or val_sse_data is None
         ), "val_sse_data must be instance of Data or None"
         assert (
-            isinstance(gp_emulator, (Type1GPEmulator, Type2GPEmulator))
+            isinstance(gp_emulator, (ObjectiveGP, EmulatorGP))
             or gp_emulator is None
-        ), "gp_emulator must be instance of Type1GPEmulator, Type2GPEmulator, or None"
+        ), "gp_emulator must be instance of ObjectiveGP, EmulatorGP, or None"
         assert isinstance(
             ep_bias, ExplorationBias
         ), "ep_bias must be instance of ExplorationBias"
@@ -5399,7 +5399,7 @@ class GPBODriver:
             else:
                 noise_std = None
 
-            gp_emulator = Type1GPEmulator(
+            gp_emulator = ObjectiveGP(
                 all_gp_data,
                 all_val_data,
                 None,
@@ -5423,7 +5423,7 @@ class GPBODriver:
             noise_std = (
                 self.simulator.noise_std
             )  # Yexp_std is exactly the noise_std of the GP Kernel
-            gp_emulator = Type2GPEmulator(
+            gp_emulator = EmulatorGP(
                 all_gp_data,
                 all_val_data,
                 None,
@@ -5845,8 +5845,8 @@ class GPBODriver:
             Heat map data for each set of 2 parameters indexed by parameter name tuple ("param_1,param_2")
         """
         assert isinstance(
-            self.gp_emulator, (Type1GPEmulator, Type2GPEmulator)
-        ), "self.gp_emulator must be instance of Type1GPEmulator or Type2GPEmulator"
+            self.gp_emulator, (ObjectiveGP, EmulatorGP)
+        ), "self.gp_emulator must be instance of ObjectiveGP or EmulatorGP"
         assert isinstance(
             self.gp_emulator.gp_sim_data, Data
         ), "self.gp_emulator.gp_sim_data must be an instance of Data!"
