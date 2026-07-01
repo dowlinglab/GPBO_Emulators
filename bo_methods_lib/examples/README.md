@@ -3,8 +3,11 @@
 Standalone, **signac-free** examples of running emulator GPBO on the paper's case studies
 (Carlozo, Wang & Dowling, *"Bayesian Optimization Methods for Nonlinear Model Calibration"*,
 Ind. Eng. Chem. Res. 2025). Each script builds synthetic data, runs the algorithm via
-`GPBO_Driver.run_bo_restarts(job=None)`, and prints the recovered parameters — no signac and
+`GPBODriver.run(job=None)`, and prints the recovered parameters — no signac and
 no cluster required.
+
+You can also calibrate **your own model** (not just the built-in case studies) by defining a
+`CalibrationProblem` around a `model(theta, x)` function — see `run_user_defined_problem.py`.
 
 ## Setup
 
@@ -41,6 +44,7 @@ in ~1–2 minutes — these demonstrate the API, they are not the paper's full s
 | `run_simple_multimodal.py` | 15 | Simple Multimodal | multiple local minima |
 | `run_water_glycerol_vle.py` | 16 | Water-Glycerol VLE | fixed experimental x-grid |
 | `run_acn_water_vle.py` | 17 | ACN-Water VLE | fixed experimental x-grid |
+| `run_user_defined_problem.py` | — | — | **Bring your own model** via `CalibrationProblem` (synthetic mode) |
 | `analyze_and_plot.py` | 1 | — | run → save → analyze via `JobContext` → plot (no signac) |
 
 ## Methods

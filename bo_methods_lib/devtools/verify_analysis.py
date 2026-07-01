@@ -60,15 +60,16 @@ def build_fixture():
         MethodName, EpSchedule, Kernel, GenMethod,
         GPBOMethod, ExplorationBias, BOConfig, GPBODriver,
     )
-    from bo_methods_lib.GPBO_Class_fxns import simulator_helper_test_fxns, get_cs_class_from_val
+    from bo_methods_lib.GPBO_Class_fxns import get_case_study, make_case_study_simulator
 
     method = GPBOMethod(MethodName(7))
-    sim = simulator_helper_test_fxns(1, 0, None, 1)
+    problem = get_case_study(1)
+    sim = make_case_study_simulator(problem, 0, None, 1)
     exp = sim.generate_experimental_data(5, GenMethod(2), None, 0.01)
     ep = ExplorationBias(1, None, EpSchedule(1), None, None, None, None, None, None, None)
     simd = sim.generate_simulation_data(20, 5, GenMethod(1), GenMethod(2), 1.0, 1, False, None, w_noise=False)
     ssed = sim.to_sse_data(method, simd, exp, 1.0, False)
-    csp = BOConfig(get_cs_class_from_val(1).name, 1, 1.0, True, Kernel(1), None, None,
+    csp = BOConfig(problem.name, 1, 1.0, True, Kernel(1), None, None,
                               3, 3, False, 3, 1, False, None, 1, 1e-7, 1e-7, True, False)
     drv = GPBODriver(csp, method, sim, exp, simd, ssed, None, None, None, ep, GenMethod(1))
     res_simple, res_gp = drv.run(job=None)

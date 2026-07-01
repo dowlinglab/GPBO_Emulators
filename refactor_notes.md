@@ -16,11 +16,11 @@ package will be copied into a fresh clean-slate repo).
 > **inc 5** (`MethodName` descriptive members + dropped `Objective` enum), **inc 6** (`BOConfig`
 > `@dataclass`), **inc 7a** (`CalibrationProblem` dataclass + `get_case_study`/`make_case_study_simulator`)
 > — all gate-green (golden ≥9/9, analysis net 5/5). Naming settled in `naming_review.md`; the 4 design
-> questions are **DECIDED** in `design_proposals.md`. **Next: 7b migrate call sites to the
-> CalibrationProblem-first API (+ real-calibration example) → emulator property/collapse renames
+> questions are **DECIDED** in `design_proposals.md`. **Next: emulator property/collapse renames
 > (`n_theta`/`fit()`/`predict()`/`expected_improvement()`, `ObjectiveGP`/`EmulatorGP`) → `Data` typed
 > split → module split (do the DEFERRED DataFrame column-string renames here, in `results.py`, with
-> named constants) → `BODriver` decomposition → GP-diagnostics API.** See "Next increments" for the full list.
+> named constants) → `BODriver` decomposition → GP-diagnostics API.** (A separate filed task wires the
+> real-calibration execution path.) See "Next increments" for the full list.
 > This file is the authoritative, committed plan-of-record — read it first after any context
 > compaction. Companions: `naming_review.md` (per-name), `design_proposals.md` (the 4 decisions).
 > GP-diagnostics API (former Phase 4b) is folded into the redesign. Phases 5 (tests) / 6 (docs) /
@@ -405,8 +405,17 @@ written against the new design; the old (retired) tests are not restored.
   (`_CaseStudyModel`, `_CalcYFromModel`), NOT closures — BO_Results pickle the Simulator; the analysis
   net caught a closure regression. `get_cs_class_from_val` kept as the internal helper (plotter/paper
   callers read CS-class attrs). Gate 11/11 (incl. CS2 Müller + CS16/17 uniquac — all 3 args-bearing
-  paths); net 5/5. **7b (next):** migrate call sites to the CalibrationProblem-first API + add a
-  real-calibration (`experimental_data`) example.
+  paths); net 5/5.
+- **Inc 7b** ✅ migrate call sites to the CalibrationProblem-first API (`get_case_study` +
+  `make_case_study_simulator`): `examples/common.py`, `run_simple_linear.py`, the 4 devtools scripts,
+  and the analysis-net fixture. Kept `simulator_helper_test_fxns`/`get_cs_class_from_val` as thin
+  back-compat shims (per user) with `TODO(refactor): remove` reminders. Added
+  `examples/run_user_defined_problem.py` ("bring your own model", synthetic mode — verified recovers
+  true params). **Real-calibration execution gap found & filed** (spawned task): a
+  `CalibrationProblem` with `experimental_data`/`true_params=None` VALIDATES but does NOT run — `Simulator`
+  requires `theta_ref` to be a list/array (fails on None) and generates synthetic data from it rather
+  than using the user's (x,y). Wiring that is a pipeline feature, not an example; documented in
+  `run_user_defined_problem.py` + tracked. Gate green; net 5/5.
 - **Inc 6** ✅ (commit `1aca927`) `CaseStudyParameters` → `BOConfig` `@dataclass(eq=False)`. Fields
   keep the same order+defaults (all call sites are positional → unchanged); validation + derived
   values (DateTime default, cs_name Enum→.name coercion, lenscl list→array) moved to `__post_init__`;
@@ -455,9 +464,10 @@ gp_heat_map_data`, `get_study_data_signac→get_run_dataframe`. Module fns:
 
 ### Next increments (design Qs resolved), each golden-gated
 DONE: method renames → analysis-layer net → analysis-method renames → `MethodName` members + drop
-`Objective` → `BOConfig` dataclass → `CalibrationProblem` dataclass + `get_case_study`/
-`make_case_study_simulator` (inc 7a). **Remaining:** 7b migrate call sites to the CalibrationProblem-first
-API + real-calibration example (old fn kept:
+`Objective` → `BOConfig` dataclass → `CalibrationProblem` dataclass (7a) → migrate call sites +
+"bring your own model" example (7b). **Remaining:** wire the real-calibration execution path (filed
+as a task — Simulator/driver to accept user `experimental_data` with `theta_ref=None`) →
+emulator property/collapse renames + `ObjectiveGP`/`EmulatorGP` (old fn kept:
 `get_cs_class_from_val`,
 `simulator_helper_test_fxns→make_case_study_simulator`) → property/collapse renames on the emulators
 (`get_num_theta→n_theta` etc.; 3-step init→`fit()`; `eval_*→predict()/predict_sse()/

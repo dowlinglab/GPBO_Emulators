@@ -252,7 +252,12 @@ def make_case_study_simulator(problem, noise_mean, noise_std, seed):
 
 def get_cs_class_from_val(cs_num):
     """
-    Returns the class associated with the case study value.
+    Returns the internal CS* class associated with the case study value.
+
+    TODO(refactor): back-compat shim. Prefer :func:`get_case_study`, which returns a
+    public :class:`CalibrationProblem`. This is kept only because a few plotter/paper
+    callers read raw CS-class attributes (theta_ref, bounds_*, calc_y_fxn). Remove once
+    those are migrated to CalibrationProblem.
     """
     assert cs_num in [
         1,
@@ -295,6 +300,11 @@ def get_cs_class_from_val(cs_num):
 def simulator_helper_test_fxns(cs_num, noise_mean, noise_std, seed):
     """
     Sets the model for calculating y based off of the case study identifier.
+
+    TODO(refactor): back-compat shim. Prefer the explicit two-step API
+    ``make_case_study_simulator(get_case_study(cs_num), noise_mean, noise_std, seed)``,
+    which this now delegates to. Remove once all call sites are migrated.
+
     Parameters
     ----------
     cs_num: int

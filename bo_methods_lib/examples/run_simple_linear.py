@@ -17,7 +17,7 @@ from bo_methods_lib.GPBO_Classes_New import (
     MethodName, EpSchedule, Kernel, GenMethod,
     GPBOMethod, ExplorationBias, BOConfig, GPBODriver,
 )
-from bo_methods_lib.GPBO_Class_fxns import simulator_helper_test_fxns, get_cs_class_from_val
+from bo_methods_lib.GPBO_Class_fxns import get_case_study, make_case_study_simulator
 
 
 def main():
@@ -27,9 +27,15 @@ def main():
     #     It is analytic (no Tasmanian needed). See common.METHODS for all 7 options.
     method = GPBOMethod(MethodName(7))
 
-    # --- 1. Simulator for this case study. Args: (cs_num, noise_mean, noise_std, seed).
+    # --- 1. Define the calibration problem, then build its simulator.
+    #     get_case_study(n) returns a CalibrationProblem for a built-in paper benchmark.
+    #     To calibrate your own model instead, build a CalibrationProblem around it
+    #     (model=f, param_names=[...], param_bounds=[...], true_params=[...]) -- see
+    #     run_user_defined_problem.py.
+    #     make_case_study_simulator args: (problem, noise_mean, noise_std, seed);
     #     noise_std=None => noise is set automatically to ~1% of the median |y|.
-    simulator = simulator_helper_test_fxns(cs_num, 0, None, 1)
+    problem = get_case_study(cs_num)
+    simulator = make_case_study_simulator(problem, 0, None, 1)
 
     # --- 2. Synthetic "experimental" data: num_x state points on a grid.
     exp_data = simulator.generate_experimental_data(5, GenMethod(2), None, 0.01)
@@ -52,7 +58,7 @@ def main():
     #     set_seed, obj_tol, acq_tol, get_y_sse, w_noise.
     #     (retrain/reopt reduced to 10 so this runs in ~1-2 min; the paper used 25.)
     cs_params = BOConfig(
-        get_cs_class_from_val(cs_num).name, 1, 1.0, True, Kernel(1), None, None,
+        problem.name, 1, 1.0, True, Kernel(1), None, None,
         10, 10, False, 10, 1, False, None, 1, 1e-7, 1e-7, True, False,
     )
 

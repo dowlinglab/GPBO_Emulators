@@ -57,19 +57,20 @@ def build_and_run(cs_val, meth_val, iters, runs, retrain_gp=25, reopt_obj=25):
         GPBOMethod, ExplorationBias, BOConfig, GPBODriver,
     )
     from bo_methods_lib.GPBO_Class_fxns import (
-        simulator_helper_test_fxns, get_cs_class_from_val,
+        get_case_study, make_case_study_simulator,
     )
     method = GPBOMethod(MethodName(meth_val))
     kernel = Kernel(1); ep_enum = EpSchedule(1)
     gmt, gmx = GenMethod(1), GenMethod(2)
     nx = NUM_X_DATA[cs_val]; xv = X_VALS.get(cs_val)
-    sim = simulator_helper_test_fxns(cs_val, 0, None, SIM_SEED)
+    problem = get_case_study(cs_val)
+    sim = make_case_study_simulator(problem, 0, None, SIM_SEED)
     exp = sim.generate_experimental_data(nx, gmx, xv, 0.01)
     ep = ExplorationBias(1, None, ep_enum, None, None, None, None, None, None, None)
     nth = len(sim.indices_to_consider) * 10
     simd = sim.generate_simulation_data(nth, nx, gmt, gmx, 1.0, SIM_SEED, False, xv, w_noise=False)
     ssed = sim.to_sse_data(method, simd, exp, 1.0, False)
-    name = get_cs_class_from_val(cs_val).name
+    name = problem.name
     csp = BOConfig(name, 1, 1.0, True, kernel, None, None, retrain_gp, reopt_obj,
                               False, iters, runs, False, None, RUN_SEED, 1e-7, 1e-7, True, False)
     drv = GPBODriver(csp, method, sim, exp, simd, ssed, None, None, None, ep, gmt)

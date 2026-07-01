@@ -24,7 +24,7 @@ from bo_methods_lib.GPBO_Classes_New import (
     GPBOMethod, ExplorationBias, BOConfig, GPBODriver,
 )
 from bo_methods_lib.GPBO_Class_fxns import (
-    simulator_helper_test_fxns, get_cs_class_from_val,
+    get_case_study, make_case_study_simulator,
 )
 
 # ---- per-CS config from init_gpbo_nonoise.py ----
@@ -63,7 +63,8 @@ def run_one(cs_val, meth_val, iters, runs):
     num_x_data = NUM_X_DATA[cs_val]
     x_vals = X_VALS.get(cs_val, None)
 
-    simulator = simulator_helper_test_fxns(cs_val, NOISE_MEAN, NOISE_STD, SIM_SEED)
+    problem = get_case_study(cs_val)
+    simulator = make_case_study_simulator(problem, NOISE_MEAN, NOISE_STD, SIM_SEED)
     exp_data = simulator.generate_experimental_data(num_x_data, gen_meth_x, x_vals, NOISE_STD_PCT)
     ep_bias = ExplorationBias(EP0, None, ep_enum, None, None, None, None, None, None, None)
 
@@ -74,7 +75,7 @@ def run_one(cs_val, meth_val, iters, runs):
     )
     sim_sse_data = simulator.to_sse_data(method, sim_data, exp_data, SEP_FACT, False)
 
-    cs_name = get_cs_class_from_val(cs_val).name
+    cs_name = problem.name
     cs_params = BOConfig(
         cs_name, EP0, SEP_FACT, NORMALIZE, kernel, LENSCL, OUTPUTSCL,
         RETRAIN_GP, REOPT_OBJ, GEN_HEAT_MAP, iters, runs,

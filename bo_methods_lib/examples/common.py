@@ -19,8 +19,8 @@ from bo_methods_lib.GPBO_Classes_New import (
     GPBODriver,
 )
 from bo_methods_lib.GPBO_Class_fxns import (
-    simulator_helper_test_fxns,
-    get_cs_class_from_val,
+    get_case_study,
+    make_case_study_simulator,
 )
 
 # Per-case-study metadata. Maps the case study number to its paper name, the number of
@@ -97,8 +97,11 @@ def run_case_study(cs_num, method_val=4, iters=10, runs=1, seed=1,
     gen_meth_x = GenMethod(2)           # grid over state points
     x_vals = np.array(meta["x_vals"]) if meta["x_vals"] is not None else None
 
-    # 1. Simulator for this case study (fixed data-generation seed keeps data reproducible)
-    simulator = simulator_helper_test_fxns(cs_num, 0, None, 1)
+    # 1. Define the calibration problem, then build its simulator (fixed data-generation
+    #    seed keeps data reproducible). get_case_study returns a CalibrationProblem for the
+    #    built-in paper benchmarks; make_case_study_simulator builds the internal engine.
+    problem = get_case_study(cs_num)
+    simulator = make_case_study_simulator(problem, 0, None, 1)
 
     # 2. Synthetic experimental data + simulation (training) data
     exp_data = simulator.generate_experimental_data(meta["num_x"], gen_meth_x, x_vals, 0.01)
@@ -111,7 +114,7 @@ def run_case_study(cs_num, method_val=4, iters=10, runs=1, seed=1,
     # 3. Exploration bias (constant alpha = 1) and case study parameters
     ep_bias = ExplorationBias(1, None, EpSchedule(1), None, None, None, None, None, None, None)
     cs_params = BOConfig(
-        get_cs_class_from_val(cs_num).name, 1, 1.0, True, kernel, None, None,
+        problem.name, 1, 1.0, True, kernel, None, None,
         retrain_gp, reopt_obj, False, iters, runs, False, None, seed, 1e-7, 1e-7, True, False,
     )
 
