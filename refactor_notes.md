@@ -8,10 +8,9 @@ lessons learned, committed alongside the code. Updated as work proceeds.
 Branch: `refactor_into_package` (this repo stays the full-history archive; the finished
 package will be copied into a fresh clean-slate repo).
 
-> **Current status:** Phases 0, 1, 2 DONE and committed. Phase 2 (compile=False, lazy imports,
-> GP backend abstraction, bug fixes) fully re-verified: full 77-config baseline re-run gives
-> 76/76 previously-passing configs MATCH bit-for-bit + CS12 m6 now passing = **77/77**.
-> **Next: Phase 3 (decouple analysis/plotting from signac).**
+> **Current status:** Phases 0, 1, 2, 3 DONE and committed. Phase 2 fully re-verified (77/77
+> golden). Phase 3: analysis/plotting import + run without signac (verified end-to-end on a
+> JobContext). **Next: Phase 4 (examples — all 11 case studies, signac-free).**
 > This file is the authoritative, committed plan-of-record — read it first after any context
 > compaction. (`~/.claude/plans/magical-shimmying-zebra.md` is an uncommitted, possibly stale mirror.)
 
@@ -34,8 +33,8 @@ package will be copied into a fresh clean-slate repo).
 | 0 | Stand up `gpbo-dev` env; capture golden regression baseline | **DONE** |
 | 1 | Packaging skeleton (`src/` layout, single `pyproject.toml`, real `__init__.py`, drop cruft) | **DONE** |
 | 2 | Modernize + abstract GP backend (gpflow behind an interface; adopt `compile=False`) | **DONE** |
-| 3 | Decouple analysis/plotting from signac | next |
-| 4 | Examples: all 11 case studies, signac-free | |
+| 3 | Decouple analysis/plotting from signac | **DONE** |
+| 4 | Examples: all 11 case studies, signac-free | next |
 | 5 | Tests: restore unit tests + regression vs. golden baseline | |
 | 6 | Docs & repo hygiene | |
 | 7 | Copy into fresh clean-slate repo | |
@@ -241,6 +240,36 @@ Caveats / follow-ups:
 
 A full 77-config baseline re-verification is run as the Phase 2 capstone (all working configs must
 still match golden; CS12 m6 is recaptured as a now-passing config).
+
+## Phase 3 — decouple analysis/plotting from signac (DONE)
+
+`analyze_data.py` and `GPBO_Classes_plotters.py` no longer need signac to import or to analyze
+results. Key move: signac's only *code* uses were `isinstance(job, signac.job.Job)` checks and
+type hints — `find_jobs`/`open_job`/`fn` are methods on the caller's project object, so no signac
+*module* import is needed. Changes:
+- Removed top-level `import signac`; `import pygad` made lazy (inside the GA method).
+- Added `JobContext` (in `analyze_data.py`): signac-free stand-in exposing `.sp` (statepoint,
+  attr+dict access), `.fn(name)` (path into a results workspace dir), `.id`. `is_job_like(obj)`
+  duck-types both a real signac job and a JobContext.
+- Replaced the isinstance asserts (6 in analyze_data, 3 in plotters) with `is_job_like`.
+  `General_Analysis.__init__` accepts `project=None` for signac-free per-job use.
+
+**Boundary:** per-job methods (`get_study_data_signac`, `analyze_obj_vals/thetas/hypers`,
+parity/heat-map, and the `Plotters` methods) work signac-free via a JobContext. The whole-project
+methods (`get_jobs_from_criteria`, LS/Deriv-free `__get_simulator_exp_data` — they call
+`project.find_jobs`) still require a live signac project supplied by the caller (the reproduction
+workflow path). That's the intended split.
+
+**Verified** (signac NOT installed in gpbo-dev): both modules import (signac/pygad absent from
+`sys.modules`); `get_study_data_signac` runs end-to-end on a JobContext backed by real BO_Results
+(correct dataframe + theta_true). No golden coverage exists for this layer (needs the multi-GB
+workspace), so coverage is import + one representative per-job method; Phase 5 adds more.
+
+**Open item (API placement):** analysis/plotting are exposed as submodules
+(`bo_methods_lib.analyze_data`, `bo_methods_lib.GPBO_Classes_plotters`), NOT in the top-level
+`__init__`, to keep `import bo_methods_lib` lean (the algorithm API). `JobContext`/`is_job_like`/
+`General_Analysis`/`Plotters` are imported from those submodules. Promote to `__init__` later if
+desired (trivial, but forces the heavier analysis import on every package import).
 
 ## How to re-run / verify the baseline
 
