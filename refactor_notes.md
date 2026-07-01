@@ -71,10 +71,19 @@ Phases 0–1 are written up in their own sections below. Remaining phases:
 - **Phase 5 — Tests (PyTest: unit + regression)**
   - Unit: restore the deleted suite from git `6ae4743^:bo_methods_lib/tests/` into `tests/unit/`, fix
     import/constructor drift, adapt to the backend abstraction.
-  - Regression: assert a few `run_bo_restarts` configs reproduce the committed golden values in
-    `devtools/baselines/full/` (exact match; deterministic via `compile=False`). Record CS12 m6 as a
-    known-failing/xfail case. Add `[tool.pytest.ini_options]` + coverage; fix `.github/workflows/CI.yml`
-    (dead `GPBO_Classes_ci` branch trigger, wrong test path).
+  - Regression: assert `run_bo_restarts` configs reproduce the committed golden values in
+    `devtools/baselines/full/` (exact match; deterministic via `compile=False`). CS12 m6 now
+    passes (Phase 2d) so it is a normal config. Add `[tool.pytest.ini_options]` + coverage; fix
+    `.github/workflows/CI.yml` (dead `GPBO_Classes_ci` branch trigger, wrong test path).
+  - **Fail-fast ordering:** run regression configs fastest→slowest so failures surface early
+    (the ~30 fast configs finish in ~10 min before the handful of multi-minute Müller/Large-Linear
+    emulator configs start). Use the `wall_sec` recorded in each baseline JSON — no guessing.
+    Implementation: parametrize the regression test over configs with the param list pre-sorted by
+    recorded `wall_sec` ascending (pytest runs params in list order → fast-first); add `slow`
+    markers (registered in `pyproject.toml`) so `pytest -m "not slow"` is the quick loop; keep
+    default `addopts` WITHOUT `-x` so the whole fast tier reports at once (use `--maxfail=N` only
+    while iterating). The devtools `capture_baseline_full.py --order fast` already does this for
+    ad-hoc re-validation runs.
 
 - **Phase 6 — Docs & repo hygiene**
   - Expand package `README.md` (install, quickstart, public-API overview); add `LICENSE` (MIT); note

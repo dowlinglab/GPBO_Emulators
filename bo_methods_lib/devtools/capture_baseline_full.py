@@ -125,6 +125,13 @@ def main():
     p.add_argument("--out-dir", type=str, default="bo_methods_lib/devtools/baselines/full")
     p.add_argument("--skip-existing", action="store_true",
                    help="skip a config if its per-config JSON already exists with ok=True")
+    p.add_argument("--order", choices=["declared", "fast", "slow"], default="declared",
+                   help="config run order. 'fast' = ascending recorded wall_sec (fail-fast: "
+                        "surfaces failures early before slow configs run); 'slow' = descending; "
+                        "'declared' = cs x methods nested order. Timings read from --order-ref.")
+    p.add_argument("--order-ref", type=str,
+                   default="bo_methods_lib/devtools/baselines/full",
+                   help="dir of reference per-config JSONs (with wall_sec) used to order configs")
     args = p.parse_args()
 
     apply_patch(args.patch)
@@ -139,11 +146,25 @@ def main():
     meta = {"iters": args.iters, "runs": args.runs, "methods": methods, "cs_list": cs_list,
             "patch": args.patch, "retries": args.retries, "retrain_gp": args.retrain,
             "reopt_obj": args.reopt, "sim_seed": SIM_SEED, "run_seed": RUN_SEED}
+    # Build the (cs, method) work list, optionally ordered by recorded runtime.
+    pairs = [(cs_val, meth_val) for cs_val in cs_list for meth_val in methods]
+    if args.order != "declared":
+        def _wall(cs_val, meth_val):
+            ref = os.path.join(args.order_ref, f"cs{cs_val}_m{meth_val}.json")
+            try:
+                w = json.load(open(ref)).get("wall_sec")
+                return float(w) if w is not None else float("inf")
+            except Exception:
+                return float("inf")  # unknown timing (e.g. new config) -> run last
+        pairs.sort(key=lambda cm: _wall(*cm), reverse=(args.order == "slow"))
+        log_order = ", ".join(f"CS{c}m{m}" for c, m in pairs[:5])
+        print(f"order={args.order}: first few -> {log_order} ...", flush=True)
+
+    meta["order"] = args.order
     summary = []
-    total = len(cs_list) * len(methods); n = 0
+    total = len(pairs); n = 0
     t_start = time.time()
-    for cs_val in cs_list:
-        for meth_val in methods:
+    for cs_val, meth_val in pairs:
             n += 1
             tag = f"[{n}/{total}] CS{cs_val} m{meth_val}"
             cfg_path = os.path.join(args.out_dir, f"cs{cs_val}_m{meth_val}.json")
