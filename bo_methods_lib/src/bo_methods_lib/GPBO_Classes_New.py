@@ -16,6 +16,7 @@ from sklearn.preprocessing import StandardScaler, PowerTransformer, RobustScaler
 from scipy.stats import qmc
 import pandas as pd
 from enum import Enum
+from dataclasses import dataclass
 import pickle
 import gzip
 import itertools
@@ -193,203 +194,158 @@ class GPBOMethod:
         return sparse_grid, mc
 
 
-class CaseStudyParameters:
+@dataclass(eq=False)
+class BOConfig:
     """
-    The base class for any GPBO Case Study and Evaluation
+    Configuration for a Bayesian-optimization run (formerly BOConfig).
 
-    Methods
-    --------------
-    __init__(*) : Constructor method
+    A plain keyword-friendly dataclass; all fields have defaults and are
+    validated in __post_init__.
 
+    Parameters
+    ----------
+    cs_name: str, default "New_Case_Study"
+        Name associated with the case study being evaluated. An Enum is
+        accepted and stored as its ``.name``.
+    ep0: float or int, default 1.0
+        Starting value for the exploration-bias parameter alpha.
+    sep_fact: float or int, default 1.0
+        Fraction of data used for training (in (0, 1]).
+    normalize: bool, default True
+        Standardize feature data (sklearn RobustScaler) if True.
+    kernel: Kernel, default Kernel(1)
+        GP kernel choice.
+    lenscl: float, int, np.ndarray, list, or None, default None
+        Lengthscale hyperparameter value; None trains it. Lists are stored as arrays.
+    outputscl: float, int, or None, default None
+        Outputscale value; None trains it. Must be > 0 if given.
+    retrain_GP: int, default 25
+        Number of GP (re)training rounds (0 = use initial hyperparameters).
+    reoptimize_obj: int, default 25
+        Number of acquisition/objective reoptimizations (0 = 1 optimization).
+    gen_heat_map_data: bool, default False
+        Generate validation data for heat maps.
+    bo_iter_tot: int, default 10
+        Maximum BO iterations per restart (> 0).
+    bo_run_tot: int, default 1
+        Total number of BO restarts (> 0).
+    save_data: bool, default False
+        Save EI data for the argmax(EI) theta.
+    DateTime: str or None, default None
+        Run timestamp; None fills in the current date/time.
+    seed: int or None, default 1
+        RNG seed (int >= 1) or None for random. (Formerly the ``set_seed`` argument.)
+    obj_tol: float, default 1e-7
+        Objective-difference termination tolerance (rho_1, >= 0).
+    acq_tol: float, default 1e-7
+        Acquisition-value termination tolerance (rho_2, >= 0).
+    get_y_sse: bool, default False
+        Compute the simulated y value when SSE is locally minimized.
+    w_noise: bool, default False
+        Include noise in the simulation data.
+
+    Raises
+    ------
+    AssertionError
+        If any input is of the wrong type or out of range.
+    Warning
+        If cs_name is not a string (it is coerced to one).
     """
 
-    # Class variables and attributes
+    cs_name: str = "New_Case_Study"
+    ep0: float = 1.0
+    sep_fact: float = 1.0
+    normalize: bool = True
+    kernel: "Kernel" = Kernel(1)
+    lenscl: object = None
+    outputscl: object = None
+    retrain_GP: int = 25
+    reoptimize_obj: int = 25
+    gen_heat_map_data: bool = False
+    bo_iter_tot: int = 10
+    bo_run_tot: int = 1
+    save_data: bool = False
+    DateTime: object = None
+    seed: object = 1
+    obj_tol: float = 1e-7
+    acq_tol: float = 1e-7
+    get_y_sse: bool = False
+    w_noise: bool = False
 
-    def __init__(
-        self,
-        cs_name = "New_Case_Study", #Initialize Name
-        ep0 = 1.0, 
-        sep_fact = 1.0,
-        normalize = True,
-        kernel =  Kernel(1),
-        lenscl = None,
-        outputscl = None,
-        retrain_GP = 25,
-        reoptimize_obj = 25,
-        gen_heat_map_data = False,
-        bo_iter_tot = 10,
-        bo_run_tot = 1,
-        save_data = False,
-        DateTime = None,
-        set_seed = 1,
-        obj_tol = 1e-7,
-        acq_tol = 1e-7,
-        get_y_sse = False,
-        w_noise = False,
-    ):
-        """
-        Parameters
-        ----------
-        cs_name: string, default "New_Case_Study"
-            The name associated with the case study being evaluated
-        ep0: float or int, default 1.0
-            The starting value for exploration bias parameter alpha
-        sep_fact: float or int, default 1.0
-            The separation factor that decides what percentage of data will be training data. Between 0 and 1.
-        normalize: bool, default True
-            Determines whether feature data will be standardized (using sklearn RobustScaler)
-        kernel: Kernel, default Kernel(3) (RBF Kernel)
-            Determines which GP Kerenel to use
-        lenscl: float, np.ndarray, or None, default None
-            Value of the lengthscale hyperparameter - None if hyperparameters will be trained
-        outputscl: float or None, default None
-            Determines value of outputscale - None if hyperparameters will be updated during training
-        retrain_GP: int, default 25
-            Number of times to (re)do GP training. Note, if zero, GP will not be trained at all and default/initial hyperparameters will be used
-        reoptimize_obj: int, default 25
-            Number of times to reoptimize ei/sse with different starting values. Note, 0 = 1 optimization
-        gen_heat_map_data: bool, default False
-            Determines whether validation data are generated to create heat maps
-        bo_iter_tot: int, default 10
-            Maximum number of BO iterations per restart
-        bo_run_tot: int, default 1
-            Total number of BO algorithm restarts
-        save_data: bool, default False
-            Determines whether ei data for argmax(ei) theta will be saved
-        DateTime: str or None, default None (current date and time)
-            Determines the date and time for the run
-        set_seed: int or None, default 1
-            Determines seed for randomizations. None if seed is random
-        obj_tol: float, default 1e-7
-            Objective difference at which to terminate algorithm (rho_1)
-        acq_tol: float, default 1e-7
-            Acquisition function value at which to terminate algorithm (rho_2)
-        get_y_sse: bool, default False
-            Determines whether to calculate the simulated y value when SSE is locally minimized
-        w_noise: bool, default False
-            Determines whether to include noise in the simulation data
-
-        Raises
-        ------
-        AssertionError
-            If any of the inputs (except cs_name) are not of the correct type
-        Warning
-            If cs_name is not a string
-        """
-        # Assert statements
-        # Check for strings
-        if not isinstance(cs_name, str) == True:
+    def __post_init__(self):
+        # --- type / range validation (fail fast with clear messages) ---
+        if not isinstance(self.cs_name, str):
             warnings.warn(
                 "cs_name will be converted to string if it is not an instance of CS_name_enum"
             )
-        # Check for enum
-        assert (
-            isinstance(kernel, (Enum)) == True
-        ), "kernel must be type Enum"  # Will figure this one out later
-        # Check for float/int
-        assert (
-            all(isinstance(var, (float, int)) for var in [sep_fact, ep0]) == True
+        assert isinstance(self.kernel, Enum), "kernel must be type Enum"
+        assert all(
+            isinstance(var, (float, int)) for var in [self.sep_fact, self.ep0]
         ), "sep_fact and ep0 must be float or int"
-        # Check for bool
-        assert (
-            all(
-                isinstance(var, (bool))
-                for var in [normalize, gen_heat_map_data, save_data]
-            )
-            == True
-        ), "normalize, gen_heat_map_data, save_fig, and save_data must be bool"
-        # Check for int
-        assert (
-            all(
-                isinstance(var, (int))
-                for var in [
-                    bo_iter_tot,
-                    bo_run_tot,
-                    retrain_GP,
-                    reoptimize_obj,
-                ]
-            )
-            == True
+        assert all(
+            isinstance(var, bool)
+            for var in [self.normalize, self.gen_heat_map_data, self.save_data]
+        ), "normalize, gen_heat_map_data, and save_data must be bool"
+        assert all(
+            isinstance(var, int)
+            for var in [self.bo_iter_tot, self.bo_run_tot, self.retrain_GP, self.reoptimize_obj]
         ), "bo_iter_tot, bo_run_tot, retrain_GP, and reoptimize_obj must be int"
-        assert set_seed is None or (isinstance(set_seed, int) and set_seed >= 1), "set_seed must be int >= 1 or None"
+        assert self.seed is None or (
+            isinstance(self.seed, int) and self.seed >= 1
+        ), "seed must be int >= 1 or None"
         assert (
-            isinstance(outputscl, (float, int)) or outputscl is None
+            isinstance(self.outputscl, (float, int)) or self.outputscl is None
         ), "outputscl must be float, int, or None"
-        # Outputscl must be >0 if not None
-        if outputscl is not None:
-            assert outputscl > 0, "outputscl must be > 0 initially if it is not None"
+        if self.outputscl is not None:
+            assert self.outputscl > 0, "outputscl must be > 0 initially if it is not None"
 
-        # Check lenscl, float, int, array, or None
-        if isinstance(lenscl, list):
-            lenscl = np.array(lenscl)
+        # Accept a list lengthscale by converting it to an array
+        if isinstance(self.lenscl, list):
+            self.lenscl = np.array(self.lenscl)
 
-        assert isinstance(get_y_sse, bool), "get_y_sse must be bool"
-        assert isinstance(w_noise, bool), "w_noise must be bool"
-
+        assert isinstance(self.get_y_sse, bool), "get_y_sse must be bool"
+        assert isinstance(self.w_noise, bool), "w_noise must be bool"
         assert (
-            isinstance(lenscl, (float, int, np.ndarray)) or lenscl is None
+            isinstance(self.lenscl, (float, int, np.ndarray)) or self.lenscl is None
         ), "lenscl must be float, int, np.ndarray, or None"
-        if lenscl is not None:
-            if isinstance(lenscl, (float, int)):
-                assert lenscl > 0, "lenscl must be > 0 initially if lenscl is not None"
+        if self.lenscl is not None:
+            if isinstance(self.lenscl, (float, int)):
+                assert self.lenscl > 0, "lenscl must be > 0 initially if lenscl is not None"
             else:
                 assert all(
-                    isinstance(var, (np.int64, np.float64, float, int))
-                    for var in lenscl
+                    isinstance(var, (np.int64, np.float64, float, int)) for var in self.lenscl
                 ), "All lenscl elements must float or int"
                 assert all(
-                    item > 0 for item in lenscl
+                    item > 0 for item in self.lenscl
                 ), "lenscl elements must be > 0 initially if lenscl is not None"
-        # Check for sep fact number between 0 and 1
         assert (
-            0 < sep_fact <= 1
+            0 < self.sep_fact <= 1
         ), "Separation factor must be between 0 and 1. Not including zero"
-        # Check for > 0
-        assert (
-            all(var > 0 for var in [bo_iter_tot, bo_run_tot]) == True
+        assert all(
+            var > 0 for var in [self.bo_iter_tot, self.bo_run_tot]
         ), "bo_iter_tot and bo_run_tot must be > 0"
-        # Check for >=0
-        assert (
-            all(var >= 0 for var in [retrain_GP, reoptimize_obj]) == True
+        assert all(
+            var >= 0 for var in [self.retrain_GP, self.reoptimize_obj]
         ), "retrain_GP and reoptimize_obj must be >= 0"
-        # Check for str or None
         assert (
-            isinstance(DateTime, (str)) == True or DateTime == None
+            isinstance(self.DateTime, str) or self.DateTime is None
         ), "DateTime must be str or None"
         assert (
-            isinstance(acq_tol, (float, int)) and acq_tol >= 0
+            isinstance(self.acq_tol, (float, int)) and self.acq_tol >= 0
         ), "acq_tol must be a positive float or integer"
         assert (
-            isinstance(obj_tol, (float, int)) and obj_tol >= 0
+            isinstance(self.obj_tol, (float, int)) and self.obj_tol >= 0
         ), "obj_tol must be a positive float or integer"
 
-        if DateTime is None:
-            DateTime = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-
-        # Constructor method
-        # Ensure name is a string
-        if isinstance(cs_name, Enum) == True:
-            self.cs_name = cs_name.name
+        # --- derived / normalized values ---
+        if self.DateTime is None:
+            self.DateTime = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        if isinstance(self.cs_name, Enum):
+            self.cs_name = self.cs_name.name
         else:
-            self.cs_name = str(cs_name)
-        self.ep0 = ep0
-        self.sep_fact = sep_fact
-        self.normalize = normalize
-        self.kernel = kernel
-        self.lenscl = lenscl
-        self.outputscl = outputscl
-        self.retrain_GP = retrain_GP
-        self.reoptimize_obj = reoptimize_obj
-        self.gen_heat_map_data = gen_heat_map_data
-        self.bo_iter_tot = bo_iter_tot
-        self.bo_run_tot = bo_run_tot
-        self.save_data = save_data
-        self.DateTime = DateTime
-        self.seed = set_seed
-        self.acq_tol = acq_tol
-        self.obj_tol = obj_tol
-        self.get_y_sse = get_y_sse
-        self.w_noise = w_noise
+            self.cs_name = str(self.cs_name)
+
+
 
 
 class Simulator:
@@ -5324,8 +5280,8 @@ class GPBODriver:
         """
         Parameters
         ----------
-        cs_params: CaseStudyParameters
-            Class containing the values associated with CaseStudyParameters
+        cs_params: BOConfig
+            Class containing the values associated with BOConfig
         method: GPBOMethod
             Class containing GPBO method information
         simulator: Simulator
@@ -5353,8 +5309,8 @@ class GPBODriver:
             If any of the required parameters are missing or not of the correct type or value
         """
         assert isinstance(
-            cs_params, CaseStudyParameters
-        ), "cs_params must be instance of CaseStudyParameters"
+            cs_params, BOConfig
+        ), "cs_params must be instance of BOConfig"
         assert isinstance(
             method, GPBOMethod
         ), "method must be instance of GPBOMethod"

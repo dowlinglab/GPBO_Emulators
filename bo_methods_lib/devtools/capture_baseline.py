@@ -21,7 +21,7 @@ warnings.simplefilter("ignore")
 import numpy as np
 from bo_methods_lib.GPBO_Classes_New import (
     MethodName, EpSchedule, Kernel, GenMethod,
-    GPBOMethod, ExplorationBias, CaseStudyParameters, GPBODriver,
+    GPBOMethod, ExplorationBias, BOConfig, GPBODriver,
 )
 from bo_methods_lib.GPBO_Class_fxns import (
     simulator_helper_test_fxns, get_cs_class_from_val,
@@ -75,7 +75,7 @@ def run_one(cs_val, meth_val, iters, runs):
     sim_sse_data = simulator.to_sse_data(method, sim_data, exp_data, SEP_FACT, False)
 
     cs_name = get_cs_class_from_val(cs_val).name
-    cs_params = CaseStudyParameters(
+    cs_params = BOConfig(
         cs_name, EP0, SEP_FACT, NORMALIZE, kernel, LENSCL, OUTPUTSCL,
         RETRAIN_GP, REOPT_OBJ, GEN_HEAT_MAP, iters, runs,
         SAVE_DATA, None, RUN_SEED, OBJ_TOL, EI_TOL, GET_Y_SSE, GEN_Y_W_NOISE,

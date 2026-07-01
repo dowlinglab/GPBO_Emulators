@@ -15,7 +15,7 @@ from bo_methods_lib.GPBO_Classes_New import (
     GenMethod,
     GPBOMethod,
     ExplorationBias,
-    CaseStudyParameters,
+    BOConfig,
     GPBODriver,
 )
 from bo_methods_lib.GPBO_Class_fxns import (
@@ -110,7 +110,7 @@ def run_case_study(cs_num, method_val=4, iters=10, runs=1, seed=1,
 
     # 3. Exploration bias (constant alpha = 1) and case study parameters
     ep_bias = ExplorationBias(1, None, EpSchedule(1), None, None, None, None, None, None, None)
-    cs_params = CaseStudyParameters(
+    cs_params = BOConfig(
         get_cs_class_from_val(cs_num).name, 1, 1.0, True, kernel, None, None,
         retrain_gp, reopt_obj, False, iters, runs, False, None, seed, 1e-7, 1e-7, True, False,
     )

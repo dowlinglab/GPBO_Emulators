@@ -14,7 +14,7 @@ from .GPBO_Classes_New import (
     EpSchedule,
     # core classes
     GPBOMethod,
-    CaseStudyParameters,
+    BOConfig,
     Simulator,
     Data,
     GPEmulator,
@@ -42,7 +42,7 @@ __all__ = [
     "GenMethod",
     "EpSchedule",
     "GPBOMethod",
-    "CaseStudyParameters",
+    "BOConfig",
     "Simulator",
     "Data",
     "GPEmulator",

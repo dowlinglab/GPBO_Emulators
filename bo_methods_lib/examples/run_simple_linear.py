@@ -15,7 +15,7 @@ import numpy as np
 
 from bo_methods_lib.GPBO_Classes_New import (
     MethodName, EpSchedule, Kernel, GenMethod,
-    GPBOMethod, ExplorationBias, CaseStudyParameters, GPBODriver,
+    GPBOMethod, ExplorationBias, BOConfig, GPBODriver,
 )
 from bo_methods_lib.GPBO_Class_fxns import simulator_helper_test_fxns, get_cs_class_from_val
 
@@ -46,12 +46,12 @@ def main():
     # --- 4. Exploration bias (constant alpha = 1: balanced explore/exploit).
     ep_bias = ExplorationBias(1, None, EpSchedule(1), None, None, None, None, None, None, None)
 
-    # --- 5. Case study / BO parameters. Positional args (see CaseStudyParameters):
+    # --- 5. Case study / BO parameters. Positional args (see BOConfig):
     #     name, ep0, sep_fact, normalize, kernel, lenscl, outputscl, retrain_GP,
     #     reoptimize_obj, gen_heat_map_data, bo_iter_tot, bo_run_tot, save_data, DateTime,
     #     set_seed, obj_tol, acq_tol, get_y_sse, w_noise.
     #     (retrain/reopt reduced to 10 so this runs in ~1-2 min; the paper used 25.)
-    cs_params = CaseStudyParameters(
+    cs_params = BOConfig(
         get_cs_class_from_val(cs_num).name, 1, 1.0, True, Kernel(1), None, None,
         10, 10, False, 10, 1, False, None, 1, 1e-7, 1e-7, True, False,
     )

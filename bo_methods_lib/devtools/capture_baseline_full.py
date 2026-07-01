@@ -54,7 +54,7 @@ def apply_patch(kind):
 def build_and_run(cs_val, meth_val, iters, runs, retrain_gp=25, reopt_obj=25):
     from bo_methods_lib.GPBO_Classes_New import (
         MethodName, EpSchedule, Kernel, GenMethod,
-        GPBOMethod, ExplorationBias, CaseStudyParameters, GPBODriver,
+        GPBOMethod, ExplorationBias, BOConfig, GPBODriver,
     )
     from bo_methods_lib.GPBO_Class_fxns import (
         simulator_helper_test_fxns, get_cs_class_from_val,
@@ -70,7 +70,7 @@ def build_and_run(cs_val, meth_val, iters, runs, retrain_gp=25, reopt_obj=25):
     simd = sim.generate_simulation_data(nth, nx, gmt, gmx, 1.0, SIM_SEED, False, xv, w_noise=False)
     ssed = sim.to_sse_data(method, simd, exp, 1.0, False)
     name = get_cs_class_from_val(cs_val).name
-    csp = CaseStudyParameters(name, 1, 1.0, True, kernel, None, None, retrain_gp, reopt_obj,
+    csp = BOConfig(name, 1, 1.0, True, kernel, None, None, retrain_gp, reopt_obj,
                               False, iters, runs, False, None, RUN_SEED, 1e-7, 1e-7, True, False)
     drv = GPBODriver(csp, method, sim, exp, simd, ssed, None, None, None, ep, gmt)
     res, _ = drv.run(job=None)

@@ -140,7 +140,7 @@ class General_Analysis:
     objective_trajectories(job, z_choices): Compiles objective data for plotting
     parameter_trajectories(job, z_choice): Compiles parameter set data for plotting
     hyperparameter_trajectories(job): Compiles hyperparameter data for plotting
-    __rebuild_cs(sp_data): Rebuilds the CaseStudyParameters instance from the job statepoint data
+    __rebuild_cs(sp_data): Rebuilds the BOConfig instance from the job statepoint data
     gp_parity_data(job, run_num, bo_iter): Compiles parity plot data for plotting
     gp_heat_map_data(job, run_num, bo_iter, pair_id, get_ei = False): Compiles heat map data for plotting
     """
@@ -1364,7 +1364,7 @@ class General_Analysis:
 
     def __rebuild_cs(self, sp_data):
         """
-        builds instance of CaseStudyParameters from saved file data
+        builds instance of BOConfig from saved file data
 
         Parameters
         ----------
@@ -1373,7 +1373,7 @@ class General_Analysis:
 
         Returns
         -------
-        cs_params: CaseStudyParameters
+        cs_params: BOConfig
             The case study parameters
         method: GPBOMethod
             The method used
@@ -1407,7 +1407,7 @@ class General_Analysis:
         gen_meth_theta = GenMethod(sp_data["gen_meth_theta"])
         ep_enum = EpSchedule(sp_data["ep_enum_val"])
 
-        cs_params = CaseStudyParameters(
+        cs_params = BOConfig(
             cs_name,
             ep0,
             sep_fact,
