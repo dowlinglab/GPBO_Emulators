@@ -26,6 +26,27 @@ package will be copied into a fresh clean-slate repo).
 - **PyTest** unit + regression tests; regression anchored on the golden baseline below.
 - **New repo = clean slate** (single fresh commit, no result history).
 
+### Package vs. paper split (decided)
+
+The installed package is the **algorithm + a general user's needs**; the **paper-reproduction
+workflows are NOT part of the package** (they can live in a `paper/` subdir of the new repo,
+which travels with it but is not installed). Rationale: signac (+ signac-flow + CRC templates)
+was only ever *cluster job orchestration* for the paper's large study (10–11 case studies × 7
+methods × {deterministic, stochastic} × 5–10 restarts × 50–75 iters, plus DFO benchmarks and ~50
+figures — multi-GB results). The algorithm and normal analysis need no signac.
+
+| Layer | signac? | Home |
+|---|---|---|
+| Algorithm (Simulator, GP backend, GPBO_Driver, run_bo_restarts) | no | installed package |
+| Examples (11 case studies) + golden regression tests | no | installed package |
+| Per-run analysis/plotting via `JobContext` | no | installed package |
+| Sweep generation, cluster submission, cross-method/DFO benchmarking, stats-over-sweeps, `make_*.py` figures, FIM/estimability study | yes | `paper/` subdir (not installed) |
+
+Consequence: the project-level classes still in `analyze_data.py` (`All_CS_Analysis`,
+`LS_Analysis`, `Deriv_Free_Anlys`, `get_averages`) are paper code — they import fine without
+signac but need a live signac project to run. They are **not** further decoupled (Phase 3 stops at
+the per-run methods); they get physically moved to `paper/` during clean-repo assembly (Phase 7).
+
 ## Phased plan
 
 | Phase | Scope | Status |
@@ -89,9 +110,14 @@ Phases 0–1 are written up in their own sections below. Remaining phases:
   - Expand package `README.md` (install, quickstart, public-API overview); add `LICENSE` (MIT); note
     that the signac/CRC reproduction workflow + raw results live in the archived repo / Google Drive.
 
-- **Phase 7 — Fresh clean-slate repo**
+- **Phase 7 — Fresh clean-slate repo + package/paper split**
   - Copy the `bo_methods_lib/` subtree (src, examples, tests, pyproject, README, LICENSE, .github)
     into a new dir, `git init`, single initial commit. No history, no `workspace/`, no result blobs.
+  - Create a `paper/` subdir (NOT installed) and move the paper-reproduction code there: the signac
+    scripts (`init_*.py`, `project_*.py`), CRC templates, `make_*.py` figure scripts, and the
+    project-level analysis classes (`All_CS_Analysis`, `LS_Analysis`, `Deriv_Free_Anlys`,
+    `get_averages`) split out of `analyze_data.py`. Installed package keeps only the signac-free
+    per-run analysis + `JobContext` + `Plotters`.
 
 ---
 
