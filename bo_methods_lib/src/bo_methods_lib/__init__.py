@@ -11,7 +11,6 @@ from .GPBO_Classes_New import (
     MethodName,
     Kernel,
     GenMethod,
-    Objective,
     EpSchedule,
     # core classes
     GPBOMethod,
@@ -41,7 +40,6 @@ __all__ = [
     "MethodName",
     "Kernel",
     "GenMethod",
-    "Objective",
     "EpSchedule",
     "GPBOMethod",
     "CaseStudyParameters",

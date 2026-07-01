@@ -31,32 +31,25 @@ from .gp_backend import get_backend
 
 class MethodName(Enum):
     """
-    The base class for any GPBO Method names
+    GPBO method identifiers.
+
+    Members are named for the method's role; the paper's Table-1 label (A1, B1,
+    ...) is given in the comment beside each (Carlozo, Wang & Dowling, IECR 2025).
 
     Notes
-    -------
-    1 = A1 (Conventional GPBO, no obj scaling)
-    2 = B1 (Conventional GPBO, ln obj scaling)
-    3 = A2 (Emulator GPBO, independende approx. EI)
-    4 = B2 (Emulator GPBO, log independence approx. EI)
-    5 = C2 (Emulator GPBO, sparse grid integrated EI)
-    6 = D2 (Emulator GPBO, monte carlo integrated EI)
-    7 = A3 (Emulator GPBO, E[SSE] acquisition function)
-
+    -----
+    - The "conventional" methods fit a GP directly to the SSE objective (Type-1).
+    - The others are emulator methods: the GP models the model output and the
+      SSE / expected improvement is derived from it (Type-2).
     """
 
-    # Ensure that only values 1 to 5 are chosen
-    if Enum in range(1, 8) == False:
-        raise ValueError("There are only seven options for Enum: 1 to 7")
-
-    A1 = 1
-    B1 = 2
-    A2 = 3
-    B2 = 4
-    C2 = 5
-    D2 = 6
-    A3 = 7
-    # Note use MethodName.enum.name to call "A1"
+    CONVENTIONAL = 1      # A1: conventional GPBO, SSE objective
+    LOG_CONVENTIONAL = 2  # B1: conventional GPBO, ln(SSE) objective
+    INDEPENDENCE = 3      # A2: emulator GPBO, independence-approx. EI
+    LOG_INDEPENDENCE = 4  # B2: emulator GPBO, log independence-approx. EI
+    SPARSE_GRID = 5       # C2: emulator GPBO, sparse-grid integrated EI
+    MONTE_CARLO = 6       # D2: emulator GPBO, Monte-Carlo integrated EI
+    EXPECTED_SSE = 7      # A3: emulator GPBO, E[SSE] acquisition
 
 
 class Kernel(Enum):
@@ -97,24 +90,6 @@ class GenMethod(Enum):
     MESHGRID = 2
 
 
-class Objective(Enum):
-    """
-    The base class for any objective function
-
-    Notes
-    -------
-    1 = SSE
-    2 = ln(SSE)
-    """
-
-    # Check that values are only 1 to 2
-    if Enum in range(1, 3) == False:
-        raise ValueError("There are only two options for Enum: 1 (obj) to 2 (ln obj)")
-
-    OBJ = 1
-    LN_OBJ = 2
-
-
 class EpSchedule(Enum):
     """
     The base class for any Method for calculating the decay of the exploration parameter
@@ -146,7 +121,6 @@ class GPBOMethod:
     __init__(*): Constructor method
     get_name_long(): Gets the shorthand name of the method that appears in the manuscript
     get_emulator(): Function to get emulator status based on method name
-    get_obj(): Function to get objective function status based on method name
     get_sparse_mc(): Function to get sparse grid/Monte Carlo status based on method name
     """
 
@@ -164,7 +138,11 @@ class GPBOMethod:
         # Constructor method
         self.method_name = method_name
         self.emulator = self.get_emulator()
-        self.obj = self.get_obj()
+        # log_scaled marks the conventional method whose objective is ln(SSE)
+        # (LOG_CONVENTIONAL / B1). The emulator log method (LOG_INDEPENDENCE / B2)
+        # applies log scaling inside the acquisition, not via this flag, so it is
+        # intentionally False here.
+        self.log_scaled = self.method_name == MethodName.LOG_CONVENTIONAL
         self.report_name = self.get_name_long()
         self.sparse_grid, self.mc = self.get_sparse_mc()
 
@@ -176,22 +154,16 @@ class GPBOMethod:
         -------
         report_name: str, The shorthand name of the method that appears in the manuscript
         """
-
-        if self.method_name.name == "A1":
-            report_name = "Conventional"
-        elif self.method_name.name == "B1":
-            report_name = "Log Conventional"
-        elif self.method_name.name == "A2":
-            report_name = "Independence"
-        elif self.method_name.name == "B2":
-            report_name = "Log Independence"
-        elif self.method_name.name == "C2":
-            report_name = "Sparse Grid"
-        elif self.method_name.name == "D2":
-            report_name = "Monte Carlo"
-        elif self.method_name.name == "A3":
-            report_name = "E[SSE]"
-        return report_name
+        report_names = {
+            MethodName.CONVENTIONAL: "Conventional",
+            MethodName.LOG_CONVENTIONAL: "Log Conventional",
+            MethodName.INDEPENDENCE: "Independence",
+            MethodName.LOG_INDEPENDENCE: "Log Independence",
+            MethodName.SPARSE_GRID: "Sparse Grid",
+            MethodName.MONTE_CARLO: "Monte Carlo",
+            MethodName.EXPECTED_SSE: "E[SSE]",
+        }
+        return report_names[self.method_name]
 
     def get_emulator(self):
         """
@@ -201,29 +173,11 @@ class GPBOMethod:
         --------
         emulator: bool, Status of whether the GP emulates the function directly
         """
-        # Objective function uses emulator GP if class 2
-        if not "1" in self.method_name.name:
-            emulator = True
-        else:
-            emulator = False
-
-        return emulator
-
-    def get_obj(self):
-        """
-        Function to get objective function status based on method name
-
-        Returns
-        --------
-        obj: class instance, Determines whether log scaling is used in the objective function
-        """
-
-        # Objective function is ln_obj if it includes the letter B
-        if self.method_name.name == "B1":
-            obj = Objective(2)
-        else:
-            obj = Objective(1)
-        return obj
+        # The conventional methods fit the GP to the SSE objective; all others emulate.
+        return self.method_name not in (
+            MethodName.CONVENTIONAL,
+            MethodName.LOG_CONVENTIONAL,
+        )
 
     def get_sparse_mc(self):
         """
@@ -234,19 +188,8 @@ class GPBOMethod:
         sparse_grid: bool, Determines whether a sparse grid is used to evaluate the EI integral
         mc: bool, Determines whether an mc is used to evaluate the EI integral
         """
-        # Sparse grid and MC default false
-        sparse_grid = False
-        mc = False
-
-        # Check Emulator status
-        if self.emulator == True:
-            # Method 2C is Sparse Grid
-            if "C" in self.method_name.name:
-                sparse_grid = True
-            # Method 2D is Monte Carlo
-            elif "D" in self.method_name.name:
-                mc = True
-
+        sparse_grid = self.method_name == MethodName.SPARSE_GRID
+        mc = self.method_name == MethodName.MONTE_CARLO
         return sparse_grid, mc
 
 
@@ -1156,7 +1099,7 @@ class Simulator:
             # Sum squared errors for each block
             sum_error_sq = np.sum(block_errors, axis=1)
             # objective function only log if using 1B
-            if method.obj.value == 2:
+            if method.log_scaled:
                 #Set a minimum error to avoid log(0)
                 sum_error_sq[sum_error_sq < 1e-16] = 1e-16
                 sum_error_sq = np.log(sum_error_sq)  # Scaler
@@ -5493,7 +5436,7 @@ class GPBODriver:
             all_val_data = self.val_sse_data
             k = np.maximum(self.exp_data.get_num_x_vals() - 1, 1)
             # If using objective sse use var of a chi^2 distribution (2k)
-            if not self.method.obj.value == 2 and self.simulator.noise_std is not None:
+            if not self.method.log_scaled and self.simulator.noise_std is not None:
                 noise_scl_fact = np.sqrt(2 * k)
                 noise_std = self.simulator.noise_std * noise_scl_fact
             # If using objective ln(sse) guess the noise std
@@ -5854,10 +5797,10 @@ class GPBODriver:
 
             # Calculate objective fxn
             if opt_obj == "sse":
-                # Objective to minimize is log(sse) if using 1B, and sse for all other methods
+                # Objective to minimize is log(sse) for LOG_CONVENTIONAL (B1), sse otherwise
                 obj = cand_sse_mean
             elif opt_obj == "E_sse":
-                # Objective to minimize is (E)[sse] for method ESSE
+                # Objective to minimize is E[sse] for EXPECTED_SSE (A3)
                 obj = cand_sse_mean + np.sum(cand_sse_var)
             else:
                 # Otherwise objective is ei
@@ -6333,14 +6276,14 @@ class GPBODriver:
         # Return SSE and not log(SSE) for 'Min Obj', 'Min Obj Act', 'Min Obj GP' when calculating MSE
         MSE_acq_obj_act = (
             np.exp(opt_acq_sim) / num_exp_x
-            if self.method.obj.value == 2
+            if self.method.log_scaled
             else opt_acq_sim / num_exp_x
         )
         if self.cs_params.get_y_sse:
             min_sse_sim = float(min_sse_theta_data.y_vals)
             MSE_obj_act = (
                 np.exp(min_sse_sim) / num_exp_x
-                if self.method.obj.value == 2
+                if self.method.log_scaled
                 else min_sse_sim / num_exp_x
             )
         else:
@@ -6349,7 +6292,7 @@ class GPBODriver:
 
         MSE_obj_gp = (
             np.exp(min_sse_gp) / num_exp_x
-            if self.method.obj.value == 2
+            if self.method.log_scaled
             else min_sse_gp / num_exp_x
         )
         bo_iter_results = [
@@ -6469,7 +6412,7 @@ class GPBODriver:
                     results_df["Min Obj GP"][:-1].min()
                 ):
                     # And the improvement is defined as the difference between the last Min Obj Cum. and current Obj Min (unscaled)
-                    if self.method.obj.value == 1:
+                    if not self.method.log_scaled:
                         improvement = (
                             results_df["Min Obj GP"][:-1].min()
                             - results_df["Min Obj GP"].iloc[i]
