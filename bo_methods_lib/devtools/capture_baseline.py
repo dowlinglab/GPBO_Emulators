@@ -100,7 +100,7 @@ def run_one(cs_val, meth_val, iters, runs):
     return {
         "cs_val": cs_val, "cs_name": cs_name,
         "method_val": meth_val, "method": method.method_name.name,
-        "emulator": bool(method.emulator),
+        "emulator": bool(method.is_emulator),
         "num_x_data": num_x_data, "iters": iters, "runs": runs,
         "wall_sec": round(elapsed, 2), "runs_out": runs_out, "ok": True,
     }

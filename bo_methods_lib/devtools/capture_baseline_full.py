@@ -84,7 +84,7 @@ def build_and_run(cs_val, meth_val, iters, runs, retrain_gp=25, reopt_obj=25):
             "results_df": json.loads(df.to_json(orient="records")),
         })
     return {"cs_val": cs_val, "cs_name": name, "method_val": meth_val,
-            "method": method.method_name.name, "emulator": bool(method.emulator),
+            "method": method.method_name.name, "emulator": bool(method.is_emulator),
             "num_x_data": nx, "iters": iters, "runs": runs, "runs_out": out_runs}
 
 

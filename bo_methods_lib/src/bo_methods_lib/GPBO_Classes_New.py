@@ -115,17 +115,21 @@ class EpSchedule(Enum):
 
 class GPBOMethod:
     """
-    The base class for any GPBO Method
+    Describes a GPBO method's properties, all derived from its MethodName.
 
-    Methods
-    --------------
-    __init__(*): Constructor method
-    get_name_long(): Gets the shorthand name of the method that appears in the manuscript
-    get_emulator(): Function to get emulator status based on method name
-    get_sparse_mc(): Function to get sparse grid/Monte Carlo status based on method name
+    Attributes
+    ----------
+    method_name : MethodName
+        The method identifier.
+    log_scaled : bool
+        True only for LOG_CONVENTIONAL (B1); see the note in __init__.
+    is_emulator : bool (property)
+        Whether the GP emulates the model output directly (Type-2 methods).
+    report_name : str (property)
+        The manuscript's shorthand name for this method.
+    uses_sparse_grid, uses_monte_carlo : bool (property)
+        How the expected-improvement integral is evaluated, if applicable.
     """
-
-    # Class variables and attributes
 
     def __init__(self, method_name):
         """
@@ -136,25 +140,25 @@ class GPBOMethod:
         assert isinstance(
             method_name, MethodName
         ), "method_name must be an instance of MethodName"
-        # Constructor method
         self.method_name = method_name
-        self.emulator = self.get_emulator()
         # log_scaled marks the conventional method whose objective is ln(SSE)
         # (LOG_CONVENTIONAL / B1). The emulator log method (LOG_INDEPENDENCE / B2)
         # applies log scaling inside the acquisition, not via this flag, so it is
         # intentionally False here.
         self.log_scaled = self.method_name == MethodName.LOG_CONVENTIONAL
-        self.report_name = self.get_name_long()
-        self.sparse_grid, self.mc = self.get_sparse_mc()
 
-    def get_name_long(self):
-        """
-        Gets the shorthand name of the method that appears in the manuscript
+    @property
+    def is_emulator(self):
+        """Whether the GP emulates the model output directly (Type-2 methods)."""
+        # The conventional methods fit the GP to the SSE objective; all others emulate.
+        return self.method_name not in (
+            MethodName.CONVENTIONAL,
+            MethodName.LOG_CONVENTIONAL,
+        )
 
-        Returns
-        -------
-        report_name: str, The shorthand name of the method that appears in the manuscript
-        """
+    @property
+    def report_name(self):
+        """The manuscript's shorthand name for this method."""
         report_names = {
             MethodName.CONVENTIONAL: "Conventional",
             MethodName.LOG_CONVENTIONAL: "Log Conventional",
@@ -166,38 +170,21 @@ class GPBOMethod:
         }
         return report_names[self.method_name]
 
-    def get_emulator(self):
-        """
-        Function to get emulator status based on method name
+    @property
+    def uses_sparse_grid(self):
+        """Whether EI is evaluated with a sparse-grid integral (SPARSE_GRID / C2)."""
+        return self.method_name == MethodName.SPARSE_GRID
 
-        Returns
-        --------
-        emulator: bool, Status of whether the GP emulates the function directly
-        """
-        # The conventional methods fit the GP to the SSE objective; all others emulate.
-        return self.method_name not in (
-            MethodName.CONVENTIONAL,
-            MethodName.LOG_CONVENTIONAL,
-        )
-
-    def get_sparse_mc(self):
-        """
-        Function to get sparse grid and Monte Carlo status based on method name
-
-        Returns
-        --------
-        sparse_grid: bool, Determines whether a sparse grid is used to evaluate the EI integral
-        mc: bool, Determines whether an mc is used to evaluate the EI integral
-        """
-        sparse_grid = self.method_name == MethodName.SPARSE_GRID
-        mc = self.method_name == MethodName.MONTE_CARLO
-        return sparse_grid, mc
+    @property
+    def uses_monte_carlo(self):
+        """Whether EI is evaluated with a Monte-Carlo integral (MONTE_CARLO / D2)."""
+        return self.method_name == MethodName.MONTE_CARLO
 
 
 @dataclass(eq=False)
 class BOConfig:
     """
-    Configuration for a Bayesian-optimization run (formerly BOConfig).
+    Configuration for a Bayesian-optimization run (formerly CaseStudyParameters).
 
     A plain keyword-friendly dataclass; all fields have defaults and are
     validated in __post_init__.
@@ -3709,7 +3696,7 @@ class EmulatorGP(GPEmulator):
             6 >= method.method_name.value >= 3
         ), "Must be using method 2A, 2B, 2C, or 2D"
         # Set sparse grid depth if applicable
-        if method.sparse_grid == True or method.mc == True:
+        if method.uses_sparse_grid == True or method.uses_monte_carlo == True:
             assert (
                 isinstance(sg_mc_samples, int) and sg_mc_samples > 0
             ), "sg_mc_samples must be positive int for sparse grid and Monte Carlo methods"
@@ -5391,7 +5378,7 @@ class GPBODriver:
             Class for the GP emulator
         """
         # Determine Emulator Status, set gp_data data, and ininitalize correct GPEmulator child class
-        if self.method.emulator == False:
+        if self.method.is_emulator == False:
             all_gp_data = self.sim_sse_data
             all_val_data = self.val_sse_data
             k = np.maximum(self.exp_data.n_x - 1, 1)
@@ -5460,7 +5447,7 @@ class GPBODriver:
             The min_SSE, param at min_SSE, and squared residuals
         """
 
-        if self.method.emulator == False:
+        if self.method.is_emulator == False:
             # Type 1 best error is inferred from training data
             best_error, be_theta, train_idx = self.gp_emulator.calc_best_error()
             best_errors_x = None
@@ -5502,7 +5489,7 @@ class GPBODriver:
         """
         # Note: Could make this generate 2 sets of starting points based on whether you want to optimize sse or ei
         # For sparse grid and mc methods
-        if self.method.sparse_grid == True or self.method.mc == True:
+        if self.method.uses_sparse_grid == True or self.method.uses_monte_carlo == True:
             starting_pts = self.__gen_start_pts_mc_sparse(best_error_metrics, rng_seed)
         else:
             starting_pts = self.__gen_start_pts_not_mc_sparse(rng_seed)
@@ -5727,7 +5714,7 @@ class GPBODriver:
             )
 
             # Create feature data for candidate point
-            if self.method.emulator == False:
+            if self.method.is_emulator == False:
                 candidate_theta_vals = theta.reshape(1, -1)
             else:
                 candidate_theta_vals = np.repeat(
@@ -5746,7 +5733,7 @@ class GPBODriver:
             cand_mean, cand_var = self.gp_emulator.eval_gp_mean_var_cand()
 
             # Evaluate SSE & SSE stdev at theta
-            if self.method.emulator == False:
+            if self.method.is_emulator == False:
                 # For Type 1 GP, the sse and sse_var are directly inferred from the gp_mean and gp_var
                 cand_sse_mean, cand_sse_var = self.gp_emulator.eval_gp_sse_var_cand()
             else:
@@ -5764,7 +5751,7 @@ class GPBODriver:
                 obj = cand_sse_mean + np.sum(cand_sse_var)
             else:
                 # Otherwise objective is ei
-                if self.method.emulator == False:
+                if self.method.is_emulator == False:
                     ei_output = self.gp_emulator.eval_ei_cand(
                         self.exp_data, self.ep_bias, best_error_metrics
                     )
@@ -5893,7 +5880,7 @@ class GPBODriver:
             n_points = n_points_set
 
         # Ensure we will never generate more than 5000 pts per heat map
-        # if self.method.emulator == True:
+        # if self.method.is_emulator == True:
         if num_x * n_points**2 >= 5000:
             n_points = int(np.sqrt(5000 / (num_x)))
 
@@ -5939,7 +5926,7 @@ class GPBODriver:
 
             # Put values into instance of data class
             # Create data set based on emulator status
-            if self.method.emulator == True:
+            if self.method.is_emulator == True:
                 # Repeat the theta vals for Type 2 methods to ensure that theta and x values are in the correct form for evaluation with gp_emulator.eval_gp_mean_heat_map()
                 theta_vals = np.repeat(theta_set_copy, repeat_theta, axis=0)
                 data_set = Data(
@@ -6050,7 +6037,7 @@ class GPBODriver:
                 )
 
         # Set the best data to be in sse form if using a type 1 GP
-        if self.method.emulator == False:
+        if self.method.is_emulator == False:
             theta_arr_data = self.simulator.to_sse_data(
                 self.method,
                 theta_arr_data,
@@ -6113,7 +6100,7 @@ class GPBODriver:
             # Calculate average gp mean and variance of the validation set
             val_gp_mean, val_gp_var = self.gp_emulator.eval_gp_mean_var_val()
             # For emulator methods, the mean of the variance should come from the sse variance
-            if self.method.emulator == True:
+            if self.method.is_emulator == True:
                 # Redefine gp_mean and gp_var to be the mean and variane of the sse
                 val_gp_mean, val_gp_var = self.gp_emulator.eval_gp_sse_var_val(
                     self.method, self.exp_data
@@ -6144,7 +6131,7 @@ class GPBODriver:
         # Call optimize EI acquistion fxn (If not using E[SSE])
         if self.method.method_name.value != 7:
             opt_acq, acq_theta_data = self.__opt_with_scipy("neg_ei", get_y = True, w_noise = self.cs_params.w_noise)
-            if self.method.emulator == True:
+            if self.method.is_emulator == True:
                 ei_args = (
                     acq_theta_data,
                     self.exp_data,
@@ -6165,7 +6152,7 @@ class GPBODriver:
 
         # If type 2, turn it into sse_data
         # Set the best data to be in sse form if using a type 2 GP and find the min sse
-        if self.method.emulator == True:
+        if self.method.is_emulator == True:
             # Evaluate SSE & SSE stdev at max ei theta
             min_sse_theta_data = self.simulator.to_sse_data(
                 self.method,

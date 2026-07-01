@@ -1030,7 +1030,7 @@ class General_Analysis:
                 be_theta_list = []
                 for result in results_GPs:
                     gp_emulator = result.list_gp_emulator_class[0]
-                    if method.emulator == False:
+                    if method.is_emulator == False:
                         # Type 1 best error is inferred from training data
                         best_error, be_theta, train_idx = gp_emulator.calc_best_error()
                     else:
@@ -1522,7 +1522,7 @@ class General_Analysis:
                     x_vals=exp_data.x_vals,
                 )
 
-                if method.emulator == False:
+                if method.is_emulator == False:
                     test_data_sim = simulator.to_sse_data(
                         method, test_data_sim, exp_data, 1.0, False
                     )
@@ -1745,7 +1745,7 @@ class General_Analysis:
             }
 
             # If the emulator is a conventional method, create heat map data in emulator form to calculate y_vals
-            if not method.emulator:
+            if not method.is_emulator:
                 # Make surrogate heat map data for full theta and x grid to calculate y_vals
                 n_points = int(np.sqrt(heat_map_data_org.n_theta))
                 repeat_x = n_points**2  # Square because only 2 values at a time change
@@ -1784,7 +1784,7 @@ class General_Analysis:
                 method, heat_map_data, exp_data, cs_params.sep_fact, y_to_sse=False
             )
             # Set the mean and variance to the correct heat map data object
-            if not method.emulator:
+            if not method.is_emulator:
                 heat_map_sse_data.gp_mean = hm_org_mean
                 heat_map_sse_data.gp_var = hm_org_var
                 heat_map_sse_data.gp_covar = heat_map_data_org.gp_covar
@@ -1794,7 +1794,7 @@ class General_Analysis:
                 heat_map_data.gp_covar = heat_map_data_org.gp_covar
 
             # Calculate SSE and SSE var
-            if method.emulator == False:
+            if method.is_emulator == False:
                 heat_map_sse_data.sse, heat_map_sse_data.sse_var = (
                     gp_emulator.eval_gp_sse_var_misc(heat_map_sse_data)
                 )
@@ -1809,7 +1809,7 @@ class General_Analysis:
                 heat_map_sse_data.acq = heat_map_sse_data.sse + np.sum(
                     heat_map_sse_data.sse_var
                 )
-            elif method.emulator == False:
+            elif method.is_emulator == False:
                 heat_map_sse_data.acq = gp_emulator.eval_ei_misc(
                     heat_map_sse_data, exp_data, ep_bias, best_error_metrics
                 )[0]
