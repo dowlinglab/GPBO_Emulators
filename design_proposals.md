@@ -1,8 +1,11 @@
 # Design Proposals — the 4 open redesign questions
 
+> **STATUS: DECIDED (2026-07-01) — all four recommendations ACCEPTED.** See each section; the
+> chosen option is the "Recommendation." Q1 additionally gets validation (see Q1). These are now
+> the design spec for the redesign increments; summarized in `refactor_notes.md`.
+
 Proposals for the open questions flagged in `naming_review.md` / `refactor_notes.md`. Each has a
-recommendation + alternatives + rationale, grounded in the current code. **Decide before the
-deeper rename increments** (these shape module/class structure). No code yet.
+recommendation + alternatives + rationale, grounded in the current code.
 
 ---
 
@@ -47,7 +50,15 @@ class CaseStudy:
 More OO/discoverable and natural for stateful models, but more ceremony for the common case. I'd
 reserve subclassing as the escape hatch and keep the dataclass as the default.
 
-**Decision needed:** dataclass-with-callable (recommended) vs base-class-to-subclass vs both.
+**DECIDED: dataclass-with-callable + built-in validation** (`__post_init__`). Validation checks
+(fail fast with clear messages):
+- `len(param_names) == len(param_bounds)`; each bound is `(lo, hi)` with `lo < hi`.
+- Consistency with the model `f(theta, x)`: a trial evaluation at a mid-bounds `theta` (and a sample
+  `x`) must run and return a finite `y` of the expected shape — this catches a `theta`-dimension
+  mismatch between `param_*` and what `f` expects.
+- If `experimental_data=(x, y)`: `len(y) == len(x)` (one observation per condition; shapes consistent).
+- If `true_params`: `len(true_params) == len(param_names)` and each within its bound.
+- Exactly one of `experimental_data` / `true_params` is provided (real vs synthetic mode).
 
 ---
 
@@ -68,8 +79,8 @@ to set it independently.
 log-scaling decoupled from the method (the paper couples them, so probably not); (c) keep the enum
 but rename `SSE`/`LOG_SSE`.
 
-**Decision needed:** derive `log_scaled` from method (recommended) vs keep a config boolean vs
-keep+rename the enum.
+**DECIDED:** drop the `Objective` enum; derive `method.log_scaled` (bool) and replace the 3
+`obj.value == 2` checks with it.
 
 ---
 
@@ -95,8 +106,9 @@ a nested `predictions: GPPrediction | None`. Less type safety, but a much smalle
 
 **Note:** this is the **largest, riskiest** increment (Data is used everywhere) and only partially
 covered by the golden gate. Do it late; use a compatibility shim (keep `Data` as a thin alias during
-migration) and lean on the analysis-layer net. **Decision needed:** full typed split (recommended
-for clarity) vs one `Dataset`+`kind` (safer/faster).
+migration) and lean on the analysis-layer net. **DECIDED:** full typed split —
+`ExperimentalData` / `SimulationData` / `ObjectiveData` / `CandidateSet` + a `GPPrediction` result;
+bounds move to `CaseStudy`.
 
 ---
 
@@ -111,7 +123,7 @@ trajectories, GP parity/heat-map diagnostics) from a `JobContext`. "General" is 
 - Package keeps `ResultsAnalyzer` (per-run + diagnostics); `paper/` adds the sweep/benchmark
   subclass (multi-job aggregation, cross-method figures).
 
-**Alternatives:** `BOAnalysis`, `RunInspector`, `CalibrationAnalysis`. **Decision needed:** pick one.
+**Alternatives:** `BOAnalysis`, `RunInspector`, `CalibrationAnalysis`. **DECIDED:** `ResultsAnalyzer`.
 
 ---
 

@@ -13,12 +13,14 @@ package will be copied into a fresh clean-slate repo).
 > restructure+rename, gated by the golden baseline + a new analysis-layer net). Redesign
 > increments committed so far: safety-net prep (`golden_metrics.json` + `verify_against_golden.py`),
 > **inc 1** (enum + `GPBOMethod` PEP8 renames), **inc 2** (core class PEP8 renames) — both gate-green 9/9.
-> Naming settled with the user in `naming_review.md` (agreed names + a few OPEN design questions —
-> see "Class redesign" section below). **Next: resolve the open design questions, then continue
-> the rename increments (methods → columns → module split → BODriver decomposition).**
+> Naming settled with the user in `naming_review.md`; the 4 open design questions are now **DECIDED**
+> in `design_proposals.md` (CaseStudy dataclass w/ validation; drop Objective enum→`method.log_scaled`;
+> full typed `Data` split; `General_Analysis`→`ResultsAnalyzer`). **Next: continue the gated rename
+> increments — finish the analysis-layer net → method renames → column renames → `MethodName` members
+> → `BOConfig` dataclass → `Data` split → module split → `BODriver` decomposition → GP-diagnostics API.**
 > This file is the authoritative, committed plan-of-record — read it first after any context
-> compaction. Companion: `naming_review.md` (per-name decisions). GP-diagnostics API (former Phase
-> 4b) is folded into the redesign (designed into the new classes). Phases 5 (tests) / 6 (docs) /
+> compaction. Companions: `naming_review.md` (per-name), `design_proposals.md` (the 4 decisions).
+> GP-diagnostics API (former Phase 4b) is folded into the redesign. Phases 5 (tests) / 6 (docs) /
 > 7 (clean repo + paper split) follow the redesign. (`~/.claude/plans/*.md` is a stale mirror.)
 
 ---
@@ -391,25 +393,28 @@ gp_heat_map_data`, `get_study_data_signac→get_run_dataframe`. Module fns:
 (`A1/B1/…`) comment (NOTE: members are used in string-comparison logic — update those too).
 `ExpectedImprovement`: select the computation strategy **at construction** (not `type_1/type_2`).
 
-### OPEN design questions — RESOLVE with user before implementing
-1. **Case-study specification interface** (highest-level): how should a user define their own case
-   study — pass a model function? subclass a base class? The current `calc_csN_*` functions +
-   `get_cs_class_from_val` are internal. User wants the **simplest possible** interface. Propose
-   options (plain callable `f(theta, x)->y` vs a small `CaseStudy` base class) and decide; this
-   shapes `Simulator`/`case_studies` design and the `calc_*` function renames.
-2. **Objective enum** (`OBJ`/`LN_OBJ`): it's tied to the method (log-scaling). Options to propose:
-   (a) fold log-scaling into `MethodName`; (b) a boolean `log_scaled` on the method/config;
-   (c) rename to `SSE`/`LOG_SSE`. Decide before finalizing enums.
-3. **`Data` split**: overloaded across ~8 roles. Propose typed containers (e.g. `ExperimentalData`,
-   `SimulationData`, `ObjectiveData`/SSE, a train/test split, `CandidateData`) and decide shape
-   before splitting.
-4. **`General_Analysis` name**: `RunAnalysis` tentatively; user finds "Run"/"Analysis" maybe too
-   generic. Pick a final name.
+### Design decisions — DECIDED 2026-07-01 (detail + rationale in `design_proposals.md`)
+1. **Case-study interface:** a `CaseStudy` **dataclass** holding a plain `model(theta, x)` callable +
+   `param_names`, `param_bounds`, and either `experimental_data=(x,y)` (real calibration) or
+   `true_params` (synthetic benchmark). No subclassing required (it's the escape hatch). Built-in
+   paper studies become predefined `CaseStudy` instances; `Simulator` becomes the internal engine
+   built from a `CaseStudy`. **`__post_init__` validation:** `len(param_names)==len(param_bounds)`,
+   each bound `lo<hi`; a trial `model()` eval at mid-bounds θ returns finite `y` of expected shape
+   (catches θ-dim mismatch); if `experimental_data`, `len(y)==len(x)`; if `true_params`,
+   `len==len(param_names)` and within bounds; exactly one of experimental_data/true_params.
+2. **Objective enum:** DROP it; derive `method.log_scaled` (bool) and replace the 3 `obj.value==2`
+   checks with it (the objective is fully determined by the method).
+3. **`Data` split:** full typed split — `ExperimentalData(x,y)` / `SimulationData(theta,x,y)` /
+   `ObjectiveData(theta,sse,sse_var)` / `CandidateSet(theta,x)` + a `GPPrediction(mean,var,covar)`
+   result object (ends the mutate-predictions-into-Data pattern); train/test/val are subsets of the
+   same type; bounds move to `CaseStudy`. Riskiest increment → do it late behind a `Data` alias shim.
+4. **`General_Analysis` → `ResultsAnalyzer`.**
 
-### Next increments (after resolving open Qs), each gated
-method renames (golden path) → finish analysis-layer net → column renames + analysis-method renames
-→ `MethodName` member renames (+ update comparison logic) → `BOConfig` dataclass → `Data` split →
-module split → `BODriver` decomposition → GP-diagnostics API → package/`paper` split (Phase 7).
+### Next increments (design Qs resolved), each golden-gated
+method renames (golden path) → finish analysis-layer net (enrich fixture statepoint) → column
+renames + analysis-method renames → `MethodName` member renames (+ update comparison logic) →
+`CaseStudy` dataclass + drop `Objective` enum → `BOConfig` dataclass → `Data` typed split (alias
+shim) → module split → `BODriver` decomposition → GP-diagnostics API → package/`paper` split (Phase 7).
 
 ### Current design problems (from the map)
 - **`GPBO_Driver` is a god-class** (~1400 lines) bundling 8+ responsibilities: data prep, emulator
