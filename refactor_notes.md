@@ -346,6 +346,80 @@ workspace), so coverage is import + one representative per-job method; Phase 5 a
 `General_Analysis`/`Plotters` are imported from those submodules. Promote to `__init__` later if
 desired (trivial, but forces the heavier analysis import on every package import).
 
+## Class redesign proposal (DRAFT — for review; NO code yet)
+
+The core classes were written by someone new to OOP. A design-map reanalysis surfaced concrete
+problems (below). Agreed approach: a **single combined restructure + rename refactor**, gated the
+whole way by the golden baseline + examples; **core first** (well-covered by golden), then
+**analysis/plotting after adding a small regression net** for that layer. New unit tests are
+written against the new design; the old (retired) tests are not restored. A strict two-step
+fallback (restructure with API frozen, *then* rename) remains available if we want cleaner bisection.
+
+### Current design problems (from the map)
+- **`GPBO_Driver` is a god-class** (~1400 lines) bundling 8+ responsibilities: data prep, emulator
+  build, acquisition optimization, BO loop, termination, results persistence, heat-map generation,
+  run resumption.
+- **Long positional constructors**: `CaseStudyParameters` (19 args + ~150 lines of validation),
+  `Simulator` (12), `GP_Emulator`/`Type_*` (13/16) — fragile, unreadable call sites.
+- **Overloaded `Data` class** — one class serving ~8 roles (exp / sim / sse / val / train / test /
+  cand / sparse); many `None` attributes; predictions mutated in after construction.
+- **3-step GP init** (`set_gp_model_data` → `set_gp_model` → `train_gp`) leaked to callers.
+- **`Type_1`/`Type_2` LSP violation + duplication** — divergent `eval_*` signatures (`Type_2` adds
+  `method, exp_data`), ~100 lines near-duplicate, combinatorial `eval_{sse,ei}_{misc,test,val,cand}`.
+- **Acquisition coupling** — `Expected_Improvement` built inside the driver's scipy loop;
+  `type_1()`/`type_2()` + internal branching instead of a selected strategy.
+- **Post-construction mutation** throughout (`Exploration_Bias` state, `Data` predictions).
+- **Non-PEP8 naming** — module `GPBO_Classes_New`, methods like `get_study_data_signac`, mixed
+  CapWords/snake, cryptic DataFrame column names.
+
+### Proposed structure (PEP8 modules + responsibilities)
+Split the monolith into focused modules:
+- `enums.py`, `methods.py` (a `GPBOMethod` descriptor), `config.py` (**dataclass** configs replacing
+  the 19-arg `CaseStudyParameters`), `data.py` (typed data containers), `simulator.py` +
+  `case_studies.py`, `gp/` (existing `backend/` + emulator base + objective strategies),
+  `acquisition.py` (`ExpectedImprovement` with a selectable computation strategy), `exploration.py`
+  (schedules), `driver.py` (slim orchestrator + extracted `AcquisitionOptimizer` / data-prep /
+  `ResultStore` collaborators), `results.py`, `diagnostics.py` (new), `analysis.py` + `plotting.py`.
+
+Key moves:
+1. **Dataclass configs** — keyword fields, defaults, `__post_init__` validation (kills the 19- and
+   12-arg positional constructors).
+2. **Decompose `GPBO_Driver`** into a slim orchestrator + `AcquisitionOptimizer` (scipy wrapper +
+   start-point generation) + data-prep helper + `ResultStore` (save/resume).
+3. **Typed data containers** (or one dataclass with an explicit `kind` + a `predictions` sub-object)
+   to end the 8-role overloading and None-clutter.
+4. **GP emulator**: single construct-and-train entry point; resolve `Type_1`/`Type_2` via an
+   *objective strategy* (composition, not divergent inheritance); collapse the eval-method bloat.
+5. **Acquisition**: choose the EI computation (independence / log / sparse grid / MC) at
+   construction, not via `type_1`/`type_2` call-time branching.
+6. **Keep the `GPBackend` seam** (done in Phase 2c).
+7. **PEP8 renames** across modules/classes/methods (and cryptic DataFrame columns); update
+   examples + tests + the capture harness in lockstep. The golden **values** (numbers) are the
+   rename-independent invariant.
+
+### How the new features fit
+- **GP diagnostics** (`diagnostics.py`): a clean `fit → fit_report (R²/RMSE/MAPE + condition number +
+  hyperparameters) → parity plot` API on the redesigned emulator (the deferred Phase 4b, designed
+  into the new classes rather than bolted on).
+- **Package/paper split**: `General_Analysis`/`Plotters` base (per-run, in package) + a `paper/`
+  extension (multi-job aggregation + benchmark figures).
+
+### Migration plan (each step gated by golden + examples)
+- **Core (golden-covered):** proceed module-by-module in small commits. Each commit = restructure +
+  rename that module, update the capture harness + examples to the new names, re-run the affected
+  configs (fast subset via `capture_baseline_full.py --order fast`) + the examples; **numbers must
+  match the committed golden JSON**. Full 77-config re-verify at the end of the core pass.
+- **Analysis/plotting:** first add ~3 regression checks (reuse the `JobContext` fixture: save a
+  small `BO_Results`, assert `analyze_obj_vals`/`analyze_thetas`/`analyze_hypers`/parity produce
+  stable values) → then do the combined refactor of that layer.
+- **After redesign:** write new unit tests against the new classes; then docs (Phase 6) and the
+  clean-repo + package/paper split (Phase 7).
+
+### Safety net summary
+Golden baseline (77 numeric values, name-independent) + 11 examples are the behavioral gate; the
+harness/examples get renamed alongside the code and must reproduce the golden numbers. New unit
+tests come after the redesign; retired tests stay retired.
+
 ## How to re-run / verify the baseline
 
 ```bash
