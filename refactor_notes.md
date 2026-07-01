@@ -539,6 +539,40 @@ Split the monolith into focused modules:
   (schedules), `driver.py` (slim orchestrator + extracted `AcquisitionOptimizer` / data-prep /
   `ResultStore` collaborators), `results.py`, `diagnostics.py` (new), `analysis.py` + `plotting.py`.
 
+### Module-split EXECUTION PLAN (concrete, low-risk; ready to run)
+The safe way to split the 6800-line `GPBO_Classes_New.py` without import churn or cycles: move each
+class/group to its own module in **dependency order (leaf→root)**, and keep `GPBO_Classes_New.py` as a
+thin **re-export facade** (`from .enums import *`, `from .data import *`, …) so every existing
+`from .GPBO_Classes_New import X` and `from bo_methods_lib import X` keeps working unchanged. Each move
+is one commit, golden-gated + net + `pytest -m "not slow"`.
+
+Verified dependency DAG (who-imports-whom), so there are no cycles if extracted in this order:
+1. `enums.py` — `MethodName, Kernel, GenMethod, EpSchedule` (no intra-package deps).
+2. `exploration.py` — `ExplorationBias` (deps: enums, numpy).
+3. `config.py` — `BOConfig` (deps: enums `Kernel`, datetime).
+4. `data.py` — `Data` (deps: numpy, sklearn scalers). Used by nearly everything but depends on little.
+5. `methods.py` — `GPBOMethod` (deps: enums).
+6. `acquisition.py` — `ExpectedImprovement` (deps: exploration, data, methods, numpy/scipy; Tasmanian lazy).
+7. `emulators.py` — `GPEmulator/ObjectiveGP/EmulatorGP` (deps: data, methods, exploration, acquisition,
+   `gp_backend`). One-way: emulators→acquisition (acquisition does NOT import emulators).
+8. `simulator.py` — `Simulator` (deps: data, enums, numpy/scipy).
+9. `results.py` — `BOResults` (deps: minimal). **Do the DEFERRED DataFrame column renames HERE** —
+   define the column names as module-level constants and update the readers in `analysis`/`plotting`
+   + `capture_*.final_best` in the same commit; the analysis net's fingerprints are name-independent,
+   so add a column-name-set assertion to the net first to catch a botched rename.
+10. `driver.py` — `GPBODriver` (deps: all of the above).
+Then the peripheral module renames (their own commits): `GPBO_Class_fxns.py→case_studies.py`
+(holds `CalibrationProblem`, `get_case_study`, `make_case_study_simulator`, the `CS*`/`calc_*`),
+`analyze_data.py→analysis.py`, `GPBO_Classes_plotters.py→plotting.py` (update `__init__` +
+example/devtools import paths; keep old module names as re-export shims if churn is a concern).
+
+Mechanics per step: (a) create the new module, move the class(es) verbatim, add its imports; (b) in
+`GPBO_Classes_New.py` replace the moved code with `from .<mod> import <names>`; (c) run golden + net +
+fast pytest. Because the facade re-exports, `__init__.py` and all call sites are untouched until the
+very end, when the facade can be deleted and `__init__` pointed at the real modules. Watch: name-mangled
+privates (`__eval_*`) move WITH their class (mangling is per-class, unaffected by module); module-level
+helpers shared across classes (e.g. `open_file_helper`→`load_gz`) go where their primary users live.
+
 Key moves:
 1. **Dataclass configs** — keyword fields, defaults, `__post_init__` validation (kills the 19- and
    12-arg positional constructors).
