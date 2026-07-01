@@ -10,14 +10,15 @@ package will be copied into a fresh clean-slate repo).
 
 > **Current status:** Phases 0–4 DONE and committed (packaging, GP-backend abstraction, signac
 > decoupling, 11 signac-free examples; golden 77/77). **Now in the CLASS REDESIGN** (combined
-> restructure+rename, gated by the golden baseline + a new analysis-layer net). Redesign
-> increments committed so far: safety-net prep (`golden_metrics.json` + `verify_against_golden.py`),
-> **inc 1** (enum + `GPBOMethod` PEP8 renames), **inc 2** (core class PEP8 renames) — both gate-green 9/9.
-> Naming settled with the user in `naming_review.md`; the 4 open design questions are now **DECIDED**
-> in `design_proposals.md` (CaseStudy dataclass w/ validation; drop Objective enum→`method.log_scaled`;
-> full typed `Data` split; `General_Analysis`→`ResultsAnalyzer`). **Next: continue the gated rename
-> increments — finish the analysis-layer net → method renames → column renames → `MethodName` members
-> → `BOConfig` dataclass → `Data` split → module split → `BODriver` decomposition → GP-diagnostics API.**
+> restructure+rename, gated by the golden baseline + the analysis-layer net). Redesign increments
+> committed: safety-net prep, **inc 1** (enum+`GPBOMethod` renames), **inc 2** (class renames),
+> **inc 3** (method renames + finished analysis net), **inc 4** (analysis/plotting method renames),
+> **inc 5** (`MethodName` descriptive members + dropped `Objective` enum) — all gate-green (golden
+> 9/9, analysis net 5/5). Naming settled in `naming_review.md`; the 4 design questions are **DECIDED**
+> in `design_proposals.md`. **Next: `BOConfig` dataclass → `CaseStudy` dataclass + case-study module
+> fns → emulator property/collapse renames → `Data` typed split → module split (do the DEFERRED
+> DataFrame column-string renames here, in `results.py`, with named constants) → `BODriver`
+> decomposition → GP-diagnostics API.** See "Next increments" section for the full ordered list.
 > This file is the authoritative, committed plan-of-record — read it first after any context
 > compaction. Companions: `naming_review.md` (per-name), `design_proposals.md` (the 4 decisions).
 > GP-diagnostics API (former Phase 4b) is folded into the redesign. Phases 5 (tests) / 6 (docs) /
@@ -368,14 +369,37 @@ written against the new design; the old (retired) tests are not restored.
   best-objective numbers) + `verify_against_golden.py` (compares current code to those numbers;
   survives class/method/column renames — only `capture_baseline_full.final_best` tracks the current
   metric column). Analysis-layer net `verify_analysis.py` (fingerprints per-run analysis outputs via
-  JobContext) — **partial**: covers `get_study_data_signac` + `get_best_error`; `analyze_hypers/
-  obj_vals/thetas` need a richer fixture statepoint (they read `bo_runs_in_job`) — FINISH before
-  renaming DataFrame columns/analysis methods.
+  JobContext) — now **complete** (see Inc 3).
 - **Inc 1** ✅ enum + `GPBO_Methods` renames (`MethodName/Kernel/GenMethod/Objective/EpSchedule/
   GPBOMethod`) — gate 9/9.
 - **Inc 2** ✅ class renames (`GPEmulator/Type1GPEmulator/Type2GPEmulator/ExpectedImprovement/
   ExplorationBias/BOResults/GPBODriver`) — gate 9/9. (Caught+reverted a `BO_Results.gz` filename
   side-effect — mechanical renames can hit data-artifact string literals; watch this for columns.)
+- **Inc 3** ✅ (commit `3760a36`) pure 1:1 method renames (`Simulator.gen_*→generate_*/evaluate_model/
+  to_sse_data`, `run_bo_restarts→run`, `ExplorationBias.set_ep→update`, `set_train_test_data→
+  split_train_test`, `add_next_theta_to_train_data→append_training_point`) — gate 9/9. **Finished the
+  analysis-layer net**: enriched the JobContext fixture statepoint (`bo_runs_in_job/bo_iter_tot/
+  w_noise`) so `parameter_trajectories`+`hyperparameter_trajectories` run signac-free; excluded
+  wall-clock "time" columns from the df fingerprint (deterministic across rebuilds). Net now 5/5;
+  `objective_trajectories` stays pinned ok=False (its objs path needs a live signac project via
+  `LS_Analysis` — the package/paper boundary).
+- **Inc 4** ✅ (commit `d028247`) analysis/plotting method identifier renames
+  (`get_study_data_signac→get_run_dataframe`, `get_best_error→best_error`, `analyze_*→
+  objective/parameter/hyperparameter_trajectories`+`gp_parity_data`+`gp_heat_map_data`,
+  `plot_hms_gp_compare→plot_gp_fit`, `make_parity_plots→plot_parity`, `plot_hypers/thetas→
+  plot_hyperparameters/parameters`, `open_file_helper→load_gz`). Gated by the analysis net:
+  fingerprint VALUES byte-identical (only report keys renamed) → every reader updated in lockstep.
+  **DataFrame column-string renames DEFERRED** to the `results.py` extraction (module split), where
+  column names can be centralized as constants — the identical English phrases (`BO Method`,
+  `Max Evals`, `Termination`, `Min Obj Cum.`) also appear in the paper/LS dfs + statepoint keys, and
+  the net's fingerprints are name-independent, so blind string replace is unsafe here.
+- **Inc 5** ✅ (commit `ca487d0`) `MethodName` members → paper-aligned descriptive
+  (`CONVENTIONAL/LOG_CONVENTIONAL/INDEPENDENCE/LOG_INDEPENDENCE/SPARSE_GRID/MONTE_CARLO/EXPECTED_SSE`,
+  values 1-7 unchanged, Table-1 label in comments); logic rewritten to member identity (no more
+  A1/B1 string parsing). **Dropped `Objective` enum** → `GPBOMethod.log_scaled` (bool, True only for
+  LOG_CONVENTIONAL to preserve the old `obj.value==2` behavior; B2 handles log inside the
+  acquisition). Removed from public API. All 7 methods reproduce identical derived attributes; gate
+  9/9; net 5/5.
 
 ### Agreed naming (from `naming_review.md` — the per-name record)
 Modules: `GPBO_Class_fxns→case_studies`, `analyze_data→analysis`, `GPBO_Classes_plotters→plotting`;
@@ -411,10 +435,15 @@ gp_heat_map_data`, `get_study_data_signac→get_run_dataframe`. Module fns:
 4. **`General_Analysis` → `ResultsAnalyzer`.**
 
 ### Next increments (design Qs resolved), each golden-gated
-method renames (golden path) → finish analysis-layer net (enrich fixture statepoint) → column
-renames + analysis-method renames → `MethodName` member renames (+ update comparison logic) →
-`CaseStudy` dataclass + drop `Objective` enum → `BOConfig` dataclass → `Data` typed split (alias
-shim) → module split → `BODriver` decomposition → GP-diagnostics API → package/`paper` split (Phase 7).
+DONE: method renames → analysis-layer net → analysis-method renames → `MethodName` members + drop
+`Objective`. **Remaining:** `BOConfig` dataclass (`CaseStudyParameters`→`@dataclass`, kills the
+19-arg ctor) → `CaseStudy` dataclass + module case-study fns (`get_cs_class_from_val→get_case_study`,
+`simulator_helper_test_fxns→make_case_study_simulator`) → property/collapse renames on the emulators
+(`get_num_theta→n_theta` etc.; 3-step init→`fit()`; `eval_*→predict()/predict_sse()/
+expected_improvement()`; `ExpectedImprovement` strategy-at-construction) → `Data` typed split (alias
+shim) → **module split (extract `results.py` → do the deferred DataFrame column-string renames here
+with named constants; update `capture_*.final_best`)** → `BODriver` decomposition → GP-diagnostics
+API → package/`paper` split (Phase 7).
 
 ### Current design problems (from the map)
 - **`GPBO_Driver` is a god-class** (~1400 lines) bundling 8+ responsibilities: data prep, emulator

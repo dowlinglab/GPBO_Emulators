@@ -24,10 +24,10 @@ Scope: **[pkg]** stays in the installed package · **[paper]** moves to the non-
 
 | Current class | Members (current) | Proposed member change | Notes | Feedback |
 |---|---|---|---|
-| `MethodName` | `A1,B1,A2,B2,C2,D2,A3` | ??? | These are the paper's Table-1 labels. Keep (traceable to paper) or make descriptive (e.g. `STANDARD`, `LOG_STANDARD`, `INDEPENDENCE`, `LOG_INDEPENDENCE`, `SPARSE_GRID`, `MONTE_CARLO`, `E_SSE`)? Members are used in logic + map to `report_name`. **Opinion wanted.** | Let's make these descriptive. In the comments for the enum, we can give the map to the paper name |
+| `MethodName` ✅ | `A1,B1,A2,B2,C2,D2,A3` | `CONVENTIONAL,LOG_CONVENTIONAL,INDEPENDENCE,LOG_INDEPENDENCE,SPARSE_GRID,MONTE_CARLO,EXPECTED_SSE` | APPLIED inc 5 (paper-aligned; Table-1 label kept as inline comment; values 1-7 unchanged; logic rewritten to member identity) | done — paper-aligned chosen |
 | `Kernel` | `MAT_52,MAT_32,RBF` | keep | clear | agree |
 | `GenMethod` | `LHS,MESHGRID` | keep | clear | agree |
-| `Objective` | `OBJ,LN_OBJ` | `SSE,LOG_SSE`? | current is vague | This is related to the method name. Perhaps we mix these together?. Let's talk about how this would look. Please propose some alternatives. Or this could be "log-scaling" yes/no. |
+| `Objective` ✅ | `OBJ,LN_OBJ` | *(dropped)* | APPLIED inc 5 — enum removed; replaced by `GPBOMethod.log_scaled` (bool). Design Q2. | done — dropped in favor of log-scaling bool |
 | `EpSchedule` | `CONSTANT,DECAY,BOYLE,JASRASARIA` | keep | BOYLE/JASRASARIA = named heuristics (authors) | agreed |
 
 ## 3. Core classes (✅ = renamed inc 2)
