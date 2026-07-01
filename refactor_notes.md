@@ -8,11 +8,18 @@ lessons learned, committed alongside the code. Updated as work proceeds.
 Branch: `refactor_into_package` (this repo stays the full-history archive; the finished
 package will be copied into a fresh clean-slate repo).
 
-> **Current status:** Phases 0, 1, 2, 3 DONE and committed. Phase 2 fully re-verified (77/77
-> golden). Phase 3: analysis/plotting import + run without signac (verified end-to-end on a
-> JobContext). **Next: Phase 4 (examples — all 11 case studies, signac-free).**
+> **Current status:** Phases 0–4 DONE and committed (packaging, GP-backend abstraction, signac
+> decoupling, 11 signac-free examples; golden 77/77). **Now in the CLASS REDESIGN** (combined
+> restructure+rename, gated by the golden baseline + a new analysis-layer net). Redesign
+> increments committed so far: safety-net prep (`golden_metrics.json` + `verify_against_golden.py`),
+> **inc 1** (enum + `GPBOMethod` PEP8 renames), **inc 2** (core class PEP8 renames) — both gate-green 9/9.
+> Naming settled with the user in `naming_review.md` (agreed names + a few OPEN design questions —
+> see "Class redesign" section below). **Next: resolve the open design questions, then continue
+> the rename increments (methods → columns → module split → BODriver decomposition).**
 > This file is the authoritative, committed plan-of-record — read it first after any context
-> compaction. (`~/.claude/plans/magical-shimmying-zebra.md` is an uncommitted, possibly stale mirror.)
+> compaction. Companion: `naming_review.md` (per-name decisions). GP-diagnostics API (former Phase
+> 4b) is folded into the redesign (designed into the new classes). Phases 5 (tests) / 6 (docs) /
+> 7 (clean repo + paper split) follow the redesign. (`~/.claude/plans/*.md` is a stale mirror.)
 
 ---
 
@@ -92,11 +99,11 @@ them, not between classes.
 | 1 | Packaging skeleton (`src/` layout, single `pyproject.toml`, real `__init__.py`, drop cruft) | **DONE** |
 | 2 | Modernize + abstract GP backend (gpflow behind an interface; adopt `compile=False`) | **DONE** |
 | 3 | Decouple analysis/plotting from signac | **DONE** |
-| 4 | Examples: all 11 case studies, signac-free | next |
-| 4b | GP-diagnostics API (fit + report + parity plot) — user-facing | |
-| 5 | Tests: restore unit tests + regression vs. golden baseline (+ diagnostics) | |
-| 6 | Docs & repo hygiene | |
-| 7 | Copy into fresh clean-slate repo | |
+| 4 | Examples: all 11 case studies, signac-free | **DONE** |
+| R | **Class redesign** (combined restructure+rename; PEP8; dataclass config; Data split; BODriver decomposition; GP-diagnostics API baked in) | **IN PROGRESS** (inc 1–2 done) |
+| 5 | Tests: new unit tests vs new classes + regression vs golden baseline | after R |
+| 6 | Docs & repo hygiene | after R |
+| 7 | Clean-slate repo + package/`paper` split | after R |
 
 ### Plan detail (per phase)
 
@@ -346,14 +353,63 @@ workspace), so coverage is import + one representative per-job method; Phase 5 a
 `General_Analysis`/`Plotters` are imported from those submodules. Promote to `__init__` later if
 desired (trivial, but forces the heavier analysis import on every package import).
 
-## Class redesign proposal (DRAFT — for review; NO code yet)
+## Class redesign (IN PROGRESS)
 
 The core classes were written by someone new to OOP. A design-map reanalysis surfaced concrete
 problems (below). Agreed approach: a **single combined restructure + rename refactor**, gated the
 whole way by the golden baseline + examples; **core first** (well-covered by golden), then
 **analysis/plotting after adding a small regression net** for that layer. New unit tests are
-written against the new design; the old (retired) tests are not restored. A strict two-step
-fallback (restructure with API frozen, *then* rename) remains available if we want cleaner bisection.
+written against the new design; the old (retired) tests are not restored.
+
+### Redesign progress (committed increments)
+- **Safety-net prep:** `bo_methods_lib/devtools/baselines/golden_metrics.json` (77 name-independent
+  best-objective numbers) + `verify_against_golden.py` (compares current code to those numbers;
+  survives class/method/column renames — only `capture_baseline_full.final_best` tracks the current
+  metric column). Analysis-layer net `verify_analysis.py` (fingerprints per-run analysis outputs via
+  JobContext) — **partial**: covers `get_study_data_signac` + `get_best_error`; `analyze_hypers/
+  obj_vals/thetas` need a richer fixture statepoint (they read `bo_runs_in_job`) — FINISH before
+  renaming DataFrame columns/analysis methods.
+- **Inc 1** ✅ enum + `GPBO_Methods` renames (`MethodName/Kernel/GenMethod/Objective/EpSchedule/
+  GPBOMethod`) — gate 9/9.
+- **Inc 2** ✅ class renames (`GPEmulator/Type1GPEmulator/Type2GPEmulator/ExpectedImprovement/
+  ExplorationBias/BOResults/GPBODriver`) — gate 9/9. (Caught+reverted a `BO_Results.gz` filename
+  side-effect — mechanical renames can hit data-artifact string literals; watch this for columns.)
+
+### Agreed naming (from `naming_review.md` — the per-name record)
+Modules: `GPBO_Class_fxns→case_studies`, `analyze_data→analysis`, `GPBO_Classes_plotters→plotting`;
+core module split into `enums/methods/config/data/simulator/emulators/acquisition/exploration/
+driver/results.py`. Classes: `CaseStudyParameters→BOConfig` (+ `@dataclass`); `Type1GPEmulator→
+ObjectiveGP`, `Type2GPEmulator→EmulatorGP` (drop "Type1/2"); `GPBODriver→BODriver`; `Plotters→
+Plotter`; fix typo `Deriv_Free_Anlys`. Methods (all agreed, see §5): `gen_*→generate_*`,
+`eval_gp_mean_var_*→predict()`, `eval_gp_sse_var_*→predict_sse()`, `eval_ei_*→expected_improvement()`,
+3-step GP init→`fit()`, `run_bo_restarts→run`, `ExplorationBias.set_ep→update`, analysis
+`analyze_*→objective_trajectories/parameter_trajectories/hyperparameter_trajectories/gp_parity_data/
+gp_heat_map_data`, `get_study_data_signac→get_run_dataframe`. Module fns:
+`simulator_helper_test_fxns→make_case_study_simulator`, `get_cs_class_from_val→get_case_study`,
+`open_file_helper→load_gz`. DataFrame columns: full snake_case scheme agreed (§7:
+`Min Obj Act Cum→best_sse_actual`, etc.). `MethodName` members → **descriptive** with a paper-label
+(`A1/B1/…`) comment (NOTE: members are used in string-comparison logic — update those too).
+`ExpectedImprovement`: select the computation strategy **at construction** (not `type_1/type_2`).
+
+### OPEN design questions — RESOLVE with user before implementing
+1. **Case-study specification interface** (highest-level): how should a user define their own case
+   study — pass a model function? subclass a base class? The current `calc_csN_*` functions +
+   `get_cs_class_from_val` are internal. User wants the **simplest possible** interface. Propose
+   options (plain callable `f(theta, x)->y` vs a small `CaseStudy` base class) and decide; this
+   shapes `Simulator`/`case_studies` design and the `calc_*` function renames.
+2. **Objective enum** (`OBJ`/`LN_OBJ`): it's tied to the method (log-scaling). Options to propose:
+   (a) fold log-scaling into `MethodName`; (b) a boolean `log_scaled` on the method/config;
+   (c) rename to `SSE`/`LOG_SSE`. Decide before finalizing enums.
+3. **`Data` split**: overloaded across ~8 roles. Propose typed containers (e.g. `ExperimentalData`,
+   `SimulationData`, `ObjectiveData`/SSE, a train/test split, `CandidateData`) and decide shape
+   before splitting.
+4. **`General_Analysis` name**: `RunAnalysis` tentatively; user finds "Run"/"Analysis" maybe too
+   generic. Pick a final name.
+
+### Next increments (after resolving open Qs), each gated
+method renames (golden path) → finish analysis-layer net → column renames + analysis-method renames
+→ `MethodName` member renames (+ update comparison logic) → `BOConfig` dataclass → `Data` split →
+module split → `BODriver` decomposition → GP-diagnostics API → package/`paper` split (Phase 7).
 
 ### Current design problems (from the map)
 - **`GPBO_Driver` is a god-class** (~1400 lines) bundling 8+ responsibilities: data prep, emulator
