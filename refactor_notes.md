@@ -423,6 +423,14 @@ written against the new design; the old (retired) tests are not restored.
     separately (golden configs use save_data=False so the gate skips it).
   - **11d** (pending-commit) 3-step GP init → `fit()` (renamed `train_gp`→`fit`; the driver's only GP
     entry point. `set_gp_model`/`set_gp_model_data` remain internal helpers — could be privatized later).
+- **Inc 12** ✅ (commit `0912f32`) `ExpectedImprovement` **strategy-at-construction**: `__init__` gains
+  `method=None` (None→standard EI, a `GPBOMethod`→emulator EI); single public `compute()` dispatches;
+  `type_1`/`type_2` → private `__compute_standard`/`__compute_emulator`. Gate 9/9; net 5/5.
+- **Phase 5 (started)** ✅ (commit `719bbda`) pytest unit suite `bo_methods_lib/tests/unit/` (imports via
+  the package top-level so it survives the module split): enums/GPBOMethod properties, BOConfig
+  validation, CalibrationProblem validation + all 11 built-ins, and a slow CS1/m7 end-to-end that
+  reproduces the golden 12.0973745816. `[tool.pytest.ini_options]` + `slow` marker added. 40 passed.
+  Additive (no src changes). NOTE: some tests will need updates after the `Data` typed split.
 - **Inc 10** ✅ (commit `71d9101`) `GPBOMethod` accessors → properties: `get_emulator`+`self.emulator`
   →`is_emulator`; `get_name_long`+`self.report_name`→`report_name`; `get_sparse_mc`+`self.sparse_grid`/
   `self.mc`→`uses_sparse_grid`/`uses_monte_carlo`. `__init__` now stores only `method_name`+`log_scaled`;
