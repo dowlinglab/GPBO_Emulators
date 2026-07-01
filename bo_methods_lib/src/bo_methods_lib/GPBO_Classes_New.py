@@ -2069,10 +2069,7 @@ class ObjectiveGP(GPEmulator):
     featurize_data(data): Collects the featues of the GP into ndarray form from an instance of the Data class
     split_train_test(sep_fact, seed): Finds the simulation data to use as training/testing data
     __eval_gp_sse_var(data, covar): Calculates the GP mean and variance for a given input set
-    eval_gp_sse_var_misc(misc_data, covar): Evaluate the GP mean and variance for miscellaneous data
-    eval_gp_sse_var_test(covar): Evaluate the GP mean and variance for testing data
-    eval_gp_sse_var_val(covar): Evaluate the GP mean and variance for validation data
-    eval_gp_sse_var_cand(covar): Evaluate the GP mean and variance for candidate data
+    predict_sse(target=None, data=None, covar=False): GP-predicted SSE mean and (co)variance
     calc_best_error(): Calculates the best error metrics for the GP
     __eval_gp_ei(sim_data, exp_data, ep_bias, best_error_metrics): Evaluates the expected improvement for the GP
     eval_ei_misc(misc_data, exp_data, ep_bias, best_error_metrics): Evaluates the expected improvement for miscellaneous data
@@ -2369,159 +2366,41 @@ class ObjectiveGP(GPEmulator):
 
         return data.sse, var_return
 
-    def eval_gp_sse_var_misc(self, misc_data, covar=False):
+    def predict_sse(self, target=None, data=None, covar=False):
         """
-        Evaluates GP model sse and sse variance and for standard GPBO for miscellaneous data
+        GP-predicted SSE mean and (co)variance (standard/objective GP).
 
-        Parameters
-        ----------
-        misc_data: Data
-            Parameter sets you want to evaluate the sse and sse variance for
-        covar: bool, default False
-            Determines whether covariance (True) or variance (False) of sse is returned with the gp mean
+        Collapses the former eval_gp_sse_var_{test,val,cand,misc}. For the objective GP
+        the SSE *is* the GP output, so this reads the GP mean/variance already stored on
+        the data (call predict() first). Choose a built-in `target` ("test"/"val"/"cand")
+        or pass an arbitrary `data`.
 
         Returns
-        --------
-        misc_sse_mean: np.ndarray
-            The sse derived from gp_mean evaluated over the data
-        misc_sse_var: np.ndarray
-            The sse (co)variance derived from the GP model's (co)variance evaluated over the data
-
-        Raises
-        ------
-        AssertionError
-            If any of the required parameters are missing or not of the correct type or value
+        -------
+        sse_mean, sse_var : np.ndarray  (variance, or covariance if covar=True)
 
         Notes
-        ------
-        Populates data.sse, data.sse_var, and data.sse_covar with the GP mean, variance, and covariance (standard GPBO emulates objecive function)
+        -----
+        Populates data.sse, data.sse_var, data.sse_covar.
         """
-        assert isinstance(misc_data, Data), "misc_data must be type Data"
+        if target == "test":
+            data = self.test_data
+        elif target == "val":
+            data = self.gp_val_data
+        elif target == "cand":
+            data = self.cand_data
+        elif target is not None:
+            raise ValueError("target must be 'test', 'val', 'cand', or None")
+
+        assert isinstance(data, Data), "data must be type Data"
         assert np.all(
-            misc_data.gp_mean is not None
+            data.gp_mean is not None
         ), "Must have the GP's mean and standard deviation. Hint: Use predict()"
         assert np.all(
-            misc_data.gp_var is not None
+            data.gp_var is not None
         ), "Must have the GP's mean and standard deviation. Hint: Use predict()"
 
-        # For type 1, sse is the gp_mean
-        misc_sse_mean, misc_sse_var = self.__eval_gp_sse_var(misc_data, covar)
-
-        return misc_sse_mean, misc_sse_var
-
-    def eval_gp_sse_var_test(self, covar=False):
-        """
-        Evaluates GP model sse and sse variance and for standard GPBO for test data
-
-        Parameters
-        ----------
-        covar: bool, default False
-            Determines whether covariance (True) or variance (False) of sse is returned with the gp mean
-
-        Returns
-        --------
-        test_sse_mean: np.ndarray
-            The sse derived from gp_mean evaluated over the data
-        test_sse_var: np.ndarray
-            The sse (co)variance derived from the GP model's (co)variance evaluated over the data
-
-        Raises
-        ------
-        AssertionError
-            If any of the required parameters are missing or not of the correct type or value
-
-        Notes
-        ------
-        Populates data.sse, data.sse_var, and data.sse_covar with the GP mean, variance, and covariance (standard GPBO emulates objecive function)
-        """
-        assert isinstance(self.test_data, Data), "self.test_data must be type Data"
-        assert np.all(
-            self.test_data.gp_mean is not None
-        ), "Must have the GP's mean and standard deviation. Hint: Use predict()"
-        assert np.all(
-            self.test_data.gp_var is not None
-        ), "Must have the GP's mean and standard deviation. Hint: Use predict()"
-
-        # For type 1, sse is the gp_mean
-        test_sse_mean, test_sse_var = self.__eval_gp_sse_var(self.test_data, covar)
-
-        return test_sse_mean, test_sse_var
-
-    def eval_gp_sse_var_val(self, covar=False):
-        """
-        Evaluates GP model sse and sse variance and for standard GPBO for validation data
-
-        Parameters
-        ----------
-        covar: bool, default False
-            Determines whether covariance (True) or variance (False) of sse is returned with the gp mean
-
-        Returns
-        --------
-        val_sse_mean: np.ndarray
-            The sse derived from gp_mean evaluated over the data
-        val_sse_var: np.ndarray
-            The sse (co)variance derived from the GP model's (co)variance evaluated over the data
-
-        Raises
-        ------
-        AssertionError
-            If any of the required parameters are missing or not of the correct type or value
-
-        Notes
-        ------
-        Populates data.sse, data.sse_var, and data.sse_covar with the GP mean, variance, and covariance (standard GPBO emulates objecive function)
-        """
-        assert isinstance(self.gp_val_data, Data), "self.gp_val_data must be type Data"
-        assert np.all(
-            self.gp_val_data.gp_mean is not None
-        ), "Must have the GP's mean and standard deviation. Hint: Use predict()"
-        assert np.all(
-            self.gp_val_data.gp_var is not None
-        ), "Must have the GP's mean and standard deviation. Hint: Use predict()"
-
-        # For type 1, sse is the gp_mean
-        val_sse_mean, val_sse_var = self.__eval_gp_sse_var(self.gp_val_data, covar)
-
-        return val_sse_mean, val_sse_var
-
-    def eval_gp_sse_var_cand(self, covar=False):
-        """
-        Evaluates GP model sse and sse variance and for standard GPBO for candidate data
-
-        Parameters
-        ----------
-        covar: bool, default False
-            Determines whether covariance (True) or variance (False) of sse is returned with the gp mean
-
-        Returns
-        --------
-        cand_sse_mean: np.ndarray
-            The sse derived from gp_mean evaluated over the data
-        cand_sse_var: np.ndarray
-            The sse (co)variance derived from the GP model's (co)variance evaluated over the data
-
-        Raises
-        ------
-        AssertionError
-            If any of the required parameters are missing or not of the correct type or value
-
-        Notes
-        ------
-        Populates data.sse, data.sse_var, and data.sse_covar with the GP mean, variance, and covariance (standard GPBO emulates objecive function)
-        """
-        assert isinstance(self.cand_data, Data), "self.cand_data must be type Data"
-        assert np.all(
-            self.cand_data.gp_mean is not None
-        ), "Must have the GP's mean and standard deviation. Hint: Use predict()"
-        assert np.all(
-            self.cand_data.gp_var is not None
-        ), "Must have the GP's mean and standard deviation. Hint: Use predict()"
-
-        # For type 1, sse is the gp_mean
-        cand_sse_mean, cand_sse_var = self.__eval_gp_sse_var(self.cand_data, covar)
-
-        return cand_sse_mean, cand_sse_var
+        return self.__eval_gp_sse_var(data, covar)
 
     def calc_best_error(self):
         """
@@ -2811,10 +2690,7 @@ class EmulatorGP(GPEmulator):
     featurize_data(data): Collects the features of the GP into ndarray form from an instance of the Data class
     split_train_test(sep_fact, seed): Finds the simulation data to use as training/testing data
     __eval_gp_sse_var(data, method, exp_data, covar): Calculates the SSE mean and variance for a given input set
-    eval_gp_sse_var_misc(misc_data, method, exp_data, covar): Evaluate the SSE mean and variance for miscellaneous data
-    eval_gp_sse_var_test(method, exp_data, covar): Evaluate the SSE mean and variance for testing data
-    eval_gp_sse_var_val(method, exp_data, covar): Evaluate the SSE mean and variance for validation data
-    eval_gp_sse_var_cand(method, exp_data, covar): Evaluate the SSE mean and variance for candidate data
+    predict_sse(target=None, data=None, method=None, exp_data=None, covar=False): GP-predicted SSE mean and (co)variance
     calc_best_error(method, exp_data): Calculates the best error metrics for the GP
     __eval_gp_ei(sim_data, exp_data, ep_bias, best_error_metrics, method, sg_mc_samples): Evaluates the expected improvement for the GP
     eval_ei_misc(misc_data, exp_data, ep_bias, best_error_metrics, method, sg_mc_samples): Evaluates the expected improvement for miscellaneous data
@@ -3193,51 +3069,50 @@ class EmulatorGP(GPEmulator):
 
         return sse_mean, var_return
 
-    def eval_gp_sse_var_misc(self, misc_data, method, exp_data, covar=False):
+    def predict_sse(self, target=None, data=None, method=None, exp_data=None, covar=False):
         """
-        Evaluates GP model sse and sse (co)variance for emulator GPBO for miscellaneous data
+        GP-predicted SSE mean and (co)variance (emulator GP).
 
-        Parameters
-        ----------
-        misc_data:
-            Data parameter sets you want to evaluate the sse and sse variance for
-        method: GPBOMethod
-            Contains data for methods
-        exp_data: Data
-            The experimental data of the class. Must contain exp_data.x_vals and exp_data.y_vals
-        covar: bool, default False
-            Determines whether covariance (True) or variance (False) of sse is returned with the gp mean
+        Collapses the former eval_gp_sse_var_{test,val,cand,misc}. The emulator GP models
+        the model output, so deriving the SSE needs the `method` and experimental `exp_data`.
+        Choose a built-in `target` ("test"/"val"/"cand") or pass an arbitrary `data`; call
+        predict() first to populate the GP mean/variance.
 
         Returns
-        --------
-        misc_sse_mean: tensor
-            The sse derived from gp_mean evaluated over all state points
-        misc_sse_var: tensor
-            The sse (co)variance derived from the GP model's variance evaluated over all state points
+        -------
+        sse_mean, sse_var : np.ndarray  (variance, or covariance if covar=True)
 
-        Raises
-        ------
-        AssertionError
-            If any of the required parameters are missing or not of the correct type or value
+        Notes
+        -----
+        Populates data.sse, data.sse_var, data.sse_covar.
         """
+        if target == "test":
+            data = self.test_data
+        elif target == "val":
+            data = self.gp_val_data
+        elif target == "cand":
+            data = self.cand_data
+        elif target is not None:
+            raise ValueError("target must be 'test', 'val', 'cand', or None")
+
         assert isinstance(
             method, GPBOMethod
         ), "method must be instance of GPBOMethod class"
         assert all(
-            isinstance(var, Data) for var in [misc_data, exp_data]
-        ), "misc_data and exp_data must be type Data"
+            isinstance(var, Data) for var in [data, exp_data]
+        ), "data and exp_data must be type Data"
         assert np.all(
-            misc_data.x_vals is not None
-        ), "misc_data.x_vals and misc_data.theta_vals must exist!"
+            data.x_vals is not None
+        ), "data.x_vals and data.theta_vals must exist!"
         assert np.all(
-            misc_data.theta_vals is not None
-        ), "misc_data.x_vals and misc_data.theta_vals must exist!"
+            data.theta_vals is not None
+        ), "data.x_vals and data.theta_vals must exist!"
         assert np.all(
-            misc_data.gp_mean is not None
-        ), "misc_data.gp_mean and misc_data.gp_var must exist. Hint: Use predict()"
+            data.gp_mean is not None
+        ), "data.gp_mean and data.gp_var must exist. Hint: Use predict()"
         assert np.all(
-            misc_data.gp_var is not None
-        ), "misc_data.gp_mean and misc_data.gp_var must exist. Hint: Use predict()"
+            data.gp_var is not None
+        ), "data.gp_mean and data.gp_var must exist. Hint: Use predict()"
         assert np.all(
             exp_data.x_vals is not None
         ), "exp_data.x_vals and exp_data.y_vals must exist!"
@@ -3245,170 +3120,7 @@ class EmulatorGP(GPEmulator):
             exp_data.y_vals is not None
         ), "exp_data.x_vals and exp_data.y_vals must exist!"
 
-        misc_sse_mean, misc_sse_var = self.__eval_gp_sse_var(
-            misc_data, method, exp_data, covar
-        )
-
-        return misc_sse_mean, misc_sse_var
-
-    def eval_gp_sse_var_test(self, method, exp_data, covar=False):
-        """
-        Evaluates GP model sse and sse (co)variance for emulator GPBO for GP testing data
-
-        Parameters
-        ----------
-        method: GPBOMethod
-            Contains data for methods
-        exp_data: Data
-            The experimental data of the class. Must contain exp_data.x_vals and exp_data.y_vals
-        covar: bool, default False
-            Determines whether covariance (True) or variance (False) of sse is returned with the gp mean
-
-        Returns
-        --------
-        test_sse_mean: tensor
-            The sse derived from gp_mean evaluated over all state points
-        test_sse_var: tensor
-            The sse (co)variance derived from the GP model's variance evaluated over all state points
-        """
-
-        assert isinstance(
-            method, GPBOMethod
-        ), "method must be instance of GPBOMethod class"
-        assert all(
-            isinstance(var, Data) for var in [self.test_data, exp_data]
-        ), "self.test_data and exp_data must be type Data"
-        assert np.all(
-            self.test_data.x_vals is not None
-        ), "test_data.x_vals and test_data.theta_vals must exist!"
-        assert np.all(
-            self.test_data.theta_vals is not None
-        ), "misc_data.x_vals and test_data.theta_vals must exist!"
-        assert np.all(
-            self.test_data.gp_mean is not None
-        ), "test_data.gp_mean and test_data.gp_var must exist. Hint: Use predict()"
-        assert np.all(
-            self.test_data.gp_var is not None
-        ), "test_data.gp_mean and test_data.gp_var must exist. Hint: Use predict()"
-        assert np.all(
-            exp_data.x_vals is not None
-        ), "exp_data.x_vals and exp_data.y_vals must exist!"
-        assert np.all(
-            exp_data.y_vals is not None
-        ), "exp_data.x_vals and exp_data.y_vals must exist!"
-
-        test_sse_mean, test_sse_var = self.__eval_gp_sse_var(
-            self.test_data, method, exp_data, covar
-        )
-
-        return test_sse_mean, test_sse_var
-
-    def eval_gp_sse_var_val(self, method, exp_data, covar=False):
-        """
-        Evaluates GP model sse and sse (co)variance for emulator GPBO for GP validation data
-
-        Parameters
-        ----------
-        method: GPBOMethod
-            Contains data for methods
-        exp_data: Data
-            The experimental data of the class. Must contain exp_data.x_vals and exp_data.y_vals
-        covar: bool, default False
-            Determines whether covariance (True) or variance (False) of sse is returned with the gp mean
-
-        Returns
-        --------
-        val_sse_mean: tensor
-            The sse derived from gp_mean evaluated over all state points
-        val_sse_var: tensor
-            The sse (co)variance derived from the GP model's variance evaluated over all state points
-
-        Raises
-        ------
-        AssertionError
-            If any of the required parameters are missing or not of the correct type or value
-        """
-        assert isinstance(
-            method, GPBOMethod
-        ), "method must be instance of GPBOMethod class"
-        assert all(
-            isinstance(var, Data) for var in [self.gp_val_data, exp_data]
-        ), "self.gp_val_data and exp_data must be type Data"
-        assert np.all(
-            self.gp_val_data.x_vals is not None
-        ), "gp_val_data.x_vals and gp_val_data.theta_vals must exist!"
-        assert np.all(
-            self.gp_val_data.theta_vals is not None
-        ), "misc_data.x_vals and gp_val_data.theta_vals must exist!"
-        assert np.all(
-            self.gp_val_data.gp_mean is not None
-        ), "gp_val_data.gp_mean and gp_val_data.gp_var must exist. Hint: Use predict()"
-        assert np.all(
-            self.gp_val_data.gp_var is not None
-        ), "gp_val_data.gp_mean and gp_val_data.gp_var must exist. Hint: Use predict()"
-        assert np.all(
-            exp_data.x_vals is not None
-        ), "exp_data.x_vals and exp_data.y_vals must exist!"
-        assert np.all(
-            exp_data.y_vals is not None
-        ), "exp_data.x_vals and exp_data.y_vals must exist!"
-
-        val_sse_mean, val_sse_var = self.__eval_gp_sse_var(
-            self.gp_val_data, method, exp_data, covar
-        )
-
-        return val_sse_mean, val_sse_var
-
-    def eval_gp_sse_var_cand(self, method, exp_data, covar=False):
-        """
-        Evaluates GP model sse and sse (co)variance for emulator GPBO for GP candidate parameter set data
-
-        Parameters
-        ----------
-        method: GPBOMethod
-            Contains data for methods
-        exp_data: Data
-            The experimental data of the class. Must contain exp_data.x_vals and exp_data.y_vals
-        covar: bool, default False
-            Determines whether covariance (True) or variance (False) of sse is returned with the gp mean
-
-        Returns
-        --------
-        cand_sse_mean: tensor
-            The sse derived from gp_mean evaluated over all state points
-        cand_sse_var: tensor
-            The sse (co)variance derived from the GP model's variance evaluated over all state points
-        """
-        assert isinstance(
-            method, GPBOMethod
-        ), "method must be instance of GPBOMethod class"
-        assert all(
-            isinstance(var, Data) for var in [self.cand_data, exp_data]
-        ), "self.cand_data and exp_data must be type Data"
-        assert np.all(
-            self.cand_data.x_vals is not None
-        ), "cand_data.x_vals and cand_data.theta_vals must exist!"
-        assert np.all(
-            self.cand_data.theta_vals is not None
-        ), "misc_data.x_vals and cand_data.theta_vals must exist!"
-        assert np.all(
-            self.cand_data.gp_mean is not None
-        ), "cand_data.gp_mean and cand_data.gp_var must exist. Hint: Use predict()"
-        assert np.all(
-            self.cand_data.gp_var is not None
-        ), "cand_data.gp_mean and cand_data.gp_var must exist. Hint: Use predict()"
-        assert np.all(
-            exp_data.x_vals is not None
-        ), "exp_data.x_vals and exp_data.y_vals must exist!"
-        assert np.all(
-            exp_data.y_vals is not None
-        ), "exp_data.x_vals and exp_data.y_vals must exist!"
-
-        cand_sse_mean, cand_sse_var = self.__eval_gp_sse_var(
-            self.cand_data, method, exp_data, covar
-        )
-
-        return cand_sse_mean, cand_sse_var
+        return self.__eval_gp_sse_var(data, method, exp_data, covar)
 
     def calc_best_error(self, method, exp_data):
         """
@@ -5377,8 +5089,8 @@ class GPBODriver:
         )
 
         # Evaluate GP SSE and SSE_Var (This is the 2nd slowest step)
-        sp_data_sse_mean, sp_data_sse_var = self.gp_emulator.eval_gp_sse_var_misc(
-            sp_data, self.method, self.exp_data
+        sp_data_sse_mean, sp_data_sse_var = self.gp_emulator.predict_sse(
+            data=sp_data, method=self.method, exp_data=self.exp_data
         )
 
         # Note - Use Sparse grid EI for approximations
@@ -5572,11 +5284,11 @@ class GPBODriver:
             # Evaluate SSE & SSE stdev at theta
             if self.method.is_emulator == False:
                 # For Type 1 GP, the sse and sse_var are directly inferred from the gp_mean and gp_var
-                cand_sse_mean, cand_sse_var = self.gp_emulator.eval_gp_sse_var_cand()
+                cand_sse_mean, cand_sse_var = self.gp_emulator.predict_sse(target="cand")
             else:
                 # For Type 2 GP, the sse and sse_var are calculated from the gp_mean, gp_var, and experimental data
-                cand_sse_mean, cand_sse_var = self.gp_emulator.eval_gp_sse_var_cand(
-                    self.method, self.exp_data
+                cand_sse_mean, cand_sse_var = self.gp_emulator.predict_sse(
+                    target="cand", method=self.method, exp_data=self.exp_data
                 )
 
             # Calculate objective fxn
@@ -5939,8 +5651,8 @@ class GPBODriver:
             # For emulator methods, the mean of the variance should come from the sse variance
             if self.method.is_emulator == True:
                 # Redefine gp_mean and gp_var to be the mean and variane of the sse
-                val_gp_mean, val_gp_var = self.gp_emulator.eval_gp_sse_var_val(
-                    self.method, self.exp_data
+                val_gp_mean, val_gp_var = self.gp_emulator.predict_sse(
+                    target="val", method=self.method, exp_data=self.exp_data
                 )
 
             # Check for ln(sse) values

@@ -1796,11 +1796,11 @@ class General_Analysis:
             # Calculate SSE and SSE var
             if method.is_emulator == False:
                 heat_map_sse_data.sse, heat_map_sse_data.sse_var = (
-                    gp_emulator.eval_gp_sse_var_misc(heat_map_sse_data)
+                    gp_emulator.predict_sse(data=heat_map_sse_data)
                 )
             else:
                 heat_map_sse_data.sse, heat_map_sse_data.sse_var = (
-                    gp_emulator.eval_gp_sse_var_misc(heat_map_data, method, exp_data)
+                    gp_emulator.predict_sse(data=heat_map_data, method=method, exp_data=exp_data)
                 )
 
         # Get EI if needed. This operation can be expensive which is why it's optional
@@ -1853,8 +1853,8 @@ class General_Analysis:
                     # Evaluate GP mean/ stdev at theta
                     cand_mean, cand_var = gp_emulator.predict(target="cand")
                     # For Type 2 GP, the sse and sse_var are calculated from the gp_mean, gp_var, and experimental data
-                    cand_sse_mean, cand_sse_var = gp_emulator.eval_gp_sse_var_cand(
-                        method, exp_data
+                    cand_sse_mean, cand_sse_var = gp_emulator.predict_sse(
+                        target="cand", method=method, exp_data=exp_data
                     )
                     # Otherwise objective is ei
                     ei_output = gp_emulator.eval_ei_cand(
