@@ -13,10 +13,10 @@ package will be copied into a fresh clean-slate repo).
 > restructure+rename, gated by the golden baseline + the analysis-layer net). Redesign increments
 > committed: safety-net prep, **inc 1** (enum+`GPBOMethod` renames), **inc 2** (class renames),
 > **inc 3** (method renames + finished analysis net), **inc 4** (analysis/plotting method renames),
-> **inc 5** (`MethodName` descriptive members + dropped `Objective` enum) — all gate-green (golden
-> 9/9, analysis net 5/5). Naming settled in `naming_review.md`; the 4 design questions are **DECIDED**
-> in `design_proposals.md`. **Next: `BOConfig` dataclass → `CaseStudy` dataclass + case-study module
-> fns → emulator property/collapse renames → `Data` typed split → module split (do the DEFERRED
+> **inc 5** (`MethodName` descriptive members + dropped `Objective` enum), **inc 6** (`BOConfig`
+> `@dataclass`) — all gate-green (golden 9/9, analysis net 5/5). Naming settled in `naming_review.md`;
+> the 4 design questions are **DECIDED** in `design_proposals.md`. **Next: `CaseStudy` dataclass +
+> case-study module fns → emulator property/collapse renames → `Data` typed split → module split (do the DEFERRED
 > DataFrame column-string renames here, in `results.py`, with named constants) → `BODriver`
 > decomposition → GP-diagnostics API.** See "Next increments" section for the full ordered list.
 > This file is the authoritative, committed plan-of-record — read it first after any context
@@ -393,6 +393,11 @@ written against the new design; the old (retired) tests are not restored.
   column names can be centralized as constants — the identical English phrases (`BO Method`,
   `Max Evals`, `Termination`, `Min Obj Cum.`) also appear in the paper/LS dfs + statepoint keys, and
   the net's fingerprints are name-independent, so blind string replace is unsafe here.
+- **Inc 6** ✅ (commit `1aca927`) `CaseStudyParameters` → `BOConfig` `@dataclass(eq=False)`. Fields
+  keep the same order+defaults (all call sites are positional → unchanged); validation + derived
+  values (DateTime default, cs_name Enum→.name coercion, lenscl list→array) moved to `__post_init__`;
+  `eq=False` preserves identity equality. Dropped the `set_seed` arg / `self.seed` attr mismatch (field
+  is now just `seed`). Renamed globally; public API updated. Gate 9/9; net 5/5.
 - **Inc 5** ✅ (commit `ca487d0`) `MethodName` members → paper-aligned descriptive
   (`CONVENTIONAL/LOG_CONVENTIONAL/INDEPENDENCE/LOG_INDEPENDENCE/SPARSE_GRID/MONTE_CARLO/EXPECTED_SSE`,
   values 1-7 unchanged, Table-1 label in comments); logic rewritten to member identity (no more
@@ -436,8 +441,8 @@ gp_heat_map_data`, `get_study_data_signac→get_run_dataframe`. Module fns:
 
 ### Next increments (design Qs resolved), each golden-gated
 DONE: method renames → analysis-layer net → analysis-method renames → `MethodName` members + drop
-`Objective`. **Remaining:** `BOConfig` dataclass (`CaseStudyParameters`→`@dataclass`, kills the
-19-arg ctor) → `CaseStudy` dataclass + module case-study fns (`get_cs_class_from_val→get_case_study`,
+`Objective` → `BOConfig` dataclass. **Remaining:** `CaseStudy` dataclass + module case-study fns
+(`get_cs_class_from_val→get_case_study`,
 `simulator_helper_test_fxns→make_case_study_simulator`) → property/collapse renames on the emulators
 (`get_num_theta→n_theta` etc.; 3-step init→`fit()`; `eval_*→predict()/predict_sse()/
 expected_improvement()`; `ExpectedImprovement` strategy-at-construction) → `Data` typed split (alias
