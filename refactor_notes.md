@@ -406,6 +406,15 @@ written against the new design; the old (retired) tests are not restored.
   net caught a closure regression. `get_cs_class_from_val` kept as the internal helper (plotter/paper
   callers read CS-class attrs). Gate 11/11 (incl. CS2 Müller + CS16/17 uniquac — all 3 args-bearing
   paths); net 5/5.
+- **Inc 8** ✅ (commit `2fc747f`) `Type1GPEmulator`→`ObjectiveGP`, `Type2GPEmulator`→`EmulatorGP`
+  (contained to GPBO_Classes_New + __init__ exports). Gate 9/9.
+- **Inc 9** ✅ (commit `413b4ae`) Data dimension getters → `@property`: `get_num_theta`→`n_theta`,
+  `get_dim_theta`→`theta_dim`, `get_num_x_vals`→`n_x`, `get_dim_x_vals`→`x_dim` (30 call sites,
+  parens dropped, across GPBO_Classes_New + analyze_data). Gate 9/9; net 5/5.
+- **Inc 10** ✅ (commit `71d9101`) `GPBOMethod` accessors → properties: `get_emulator`+`self.emulator`
+  →`is_emulator`; `get_name_long`+`self.report_name`→`report_name`; `get_sparse_mc`+`self.sparse_grid`/
+  `self.mc`→`uses_sparse_grid`/`uses_monte_carlo`. `__init__` now stores only `method_name`+`log_scaled`;
+  readers updated across src+devtools (`.emulator`→`.is_emulator` etc.). Gate 9/9; net 5/5.
 - **Inc 7b** ✅ migrate call sites to the CalibrationProblem-first API (`get_case_study` +
   `make_case_study_simulator`): `examples/common.py`, `run_simple_linear.py`, the 4 devtools scripts,
   and the analysis-net fixture. Kept `simulator_helper_test_fxns`/`get_cs_class_from_val` as thin
@@ -467,7 +476,12 @@ DONE: method renames → analysis-layer net → analysis-method renames → `Met
 `Objective` → `BOConfig` dataclass → `CalibrationProblem` dataclass (7a) → migrate call sites +
 "bring your own model" example (7b). **Remaining:** wire the real-calibration execution path (filed
 as a task — Simulator/driver to accept user `experimental_data` with `theta_ref=None`) →
-emulator property/collapse renames + `ObjectiveGP`/`EmulatorGP` (old fn kept:
+**collapse the emulator `eval_*` sprawl** — `set_gp_model_data`+`set_gp_model`+`train_gp`→`fit()`;
+`eval_gp_mean_var_{test,val,misc,cand}`→`predict(target)`; `eval_gp_sse_var_*`→`predict_sse(target)`;
+`eval_ei_*`→`expected_improvement(target)`; then `ExpectedImprovement` strategy-at-construction (drop
+`type_1`/`type_2`) — the biggest/riskiest structural pass, rewires the driver's call sites → `Data`
+typed split → module split (do the DEFERRED DataFrame column-string renames here, in `results.py`) →
+`BODriver` decomposition → GP-diagnostics API (old fn kept:
 `get_cs_class_from_val`,
 `simulator_helper_test_fxns→make_case_study_simulator`) → property/collapse renames on the emulators
 (`get_num_theta→n_theta` etc.; 3-step init→`fit()`; `eval_*→predict()/predict_sse()/
