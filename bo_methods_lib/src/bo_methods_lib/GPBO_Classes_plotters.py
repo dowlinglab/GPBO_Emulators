@@ -20,6 +20,7 @@ import matplotlib.colors as colors
 import matplotlib.ticker as ticker
 from .GPBO_Classes_New import Data, Method_name_enum
 from .analyze_data import *
+from .analyze_data import is_job_like, JobContext  # explicit (robust if analyze_data adds __all__)
 from .GPBO_Class_fxns import get_cs_class_from_val
 
 import warnings
@@ -438,7 +439,7 @@ class Plotters:
         title: str or None, default None
             Title of plot
         """
-        assert isinstance(job, signac.job.Job), "job must be a signac job"
+        assert is_job_like(job), "job must be a signac job or a JobContext"
         assert isinstance(title, str) or title is None, "title must be a string or None"
         data, data_names, data_true, sp_data = self.analyzer.analyze_hypers(job)
         y_label = "Value"
@@ -465,7 +466,7 @@ class Plotters:
         title: str or None, default None
             Title of plot
         """
-        assert isinstance(job, signac.job.Job), "job must be a signac job"
+        assert is_job_like(job), "job must be a signac job or a JobContext"
         assert isinstance(z_choice, str), "z_choice must be a string"
         assert z_choice in [
             "min_sse",
@@ -1859,7 +1860,7 @@ class Plotters:
         For this function, each objective function value is its own subplot. Each plot must be generated separately for each method.
         """
         # Assert Statements
-        assert isinstance(job, signac.job.Job), "job must be a signac job"
+        assert is_job_like(job), "job must be a signac job or a JobContext"
         assert isinstance(run_num, int), "run_num must be an integer"
         assert isinstance(bo_iter, int), "bo_iter must be an integer"
         assert isinstance(pair, int), "pair must be an integer"

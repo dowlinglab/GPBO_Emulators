@@ -1,14 +1,21 @@
 # Import Dependencies
+import os
 import numpy as np
 import pandas as pd
 import copy
-import signac
 from ast import literal_eval
 from collections.abc import Iterable
 from sklearn.preprocessing import MinMaxScaler
 from scipy.spatial.distance import pdist, squareform
-import pygad
 import string
+
+# NOTE: signac is intentionally NOT imported here. This module operates on a "job-like"
+# object that exposes `.sp` (statepoint), `.fn(name)` (path into a results workspace) and
+# `.id`. A real signac job satisfies that interface, and so does the signac-free JobContext
+# defined below — so analysis/plotting run with or without signac installed. The project
+# passed to the *_Analysis classes is likewise used only via its own methods
+# (find_jobs/open_job), so no top-level signac dependency is required.
+# pygad is imported lazily inside the genetic-algorithm method that uses it.
 
 
 from .GPBO_Class_fxns import *
@@ -53,6 +60,59 @@ def open_file_helper(file_path):
         raise ValueError("File type must be .gz or .pickle!")
 
     return results
+
+
+class _StatePoint(dict):
+    """A dict that also supports attribute access, mimicking a signac job's ``.sp``
+    (so both ``sp["cs_name_val"]`` and ``sp.cs_name_val`` work)."""
+
+    def __getattr__(self, key):
+        try:
+            return self[key]
+        except KeyError as exc:
+            raise AttributeError(key) from exc
+
+
+class JobContext:
+    """Signac-free stand-in for a signac job.
+
+    Exposes the read-only interface the analysis/plotting code needs from a job —
+    ``.sp`` (statepoint), ``.fn(name)`` (path into a results workspace directory), and
+    ``.id`` — so results saved outside a signac workflow can still be analyzed/plotted.
+    A real ``signac.job.Job`` satisfies the same interface, so the analysis methods accept
+    either (see ``is_job_like``).
+
+    Parameters
+    ----------
+    workspace_dir : str
+        Directory containing this job's result files (e.g. ``BO_Results.gz``,
+        ``BO_Results_GPs.gz``, ``signac_statepoint.json``).
+    statepoint : dict, optional
+        The job statepoint (configuration). Defaults to an empty dict.
+    job_id : str, optional
+        An identifier for the job (used only for labeling/output paths).
+    """
+
+    def __init__(self, workspace_dir, statepoint=None, job_id=None):
+        self.workspace_dir = str(workspace_dir)
+        self.sp = statepoint if isinstance(statepoint, _StatePoint) else _StatePoint(statepoint or {})
+        self.id = job_id
+
+    def fn(self, name=""):
+        """Return the path to ``name`` inside this job's workspace directory."""
+        return os.path.join(self.workspace_dir, name)
+
+    def statepoint(self):
+        return dict(self.sp)
+
+
+def is_job_like(obj):
+    """True if ``obj`` behaves like a signac job for this module's read-only use.
+
+    Accepts both a real ``signac.job.Job`` and a :class:`JobContext` (duck-typed on
+    ``.sp`` + ``.fn``), so callers do not need signac installed.
+    """
+    return hasattr(obj, "sp") and callable(getattr(obj, "fn", None))
 
 
 class General_Analysis:
@@ -107,20 +167,25 @@ class General_Analysis:
         """
         # Asserts
         assert isinstance(criteria_dict, dict), "criteria_dict must be a dictionary"
-        assert isinstance(
-            project, signac.project.Project
-        ), "project must be a signac.Project object"
+        # project is a signac project when using the signac workflow, or None for signac-free
+        # use (operate on JobContext objects passed directly to the per-job analysis methods).
+        assert project is None or hasattr(project, "find_jobs"), (
+            "project must be a signac Project (with .find_jobs) or None"
+        )
         assert isinstance(save_csv, bool), "save_csv must be a boolean"
         assert mode in ["act", "acq", "gp"], "mode must be 'act', 'acq', or 'gp'"
-        # Collect unique statepoints of all jobs
-        statepoint_names = set()
-        for job in project:
-            statepoint_names.update(job.statepoint().keys())
-        key_list = list(statepoint_names)
-        self.sp_keys_valid = key_list
-        assert (
-            all(key in key_list for key in list(criteria_dict.keys())) == True
-        ), "All keys in criteria_dict must be in project statepoints"
+        # Collect unique statepoints of all jobs (only possible with a live signac project)
+        if project is not None:
+            statepoint_names = set()
+            for job in project:
+                statepoint_names.update(job.statepoint().keys())
+            key_list = list(statepoint_names)
+            self.sp_keys_valid = key_list
+            assert (
+                all(key in key_list for key in list(criteria_dict.keys())) == True
+            ), "All keys in criteria_dict must be in project statepoints"
+        else:
+            self.sp_keys_valid = list(criteria_dict.keys())
 
         # Constructor method
         self.mode = mode
@@ -186,7 +251,11 @@ class General_Analysis:
         if is_nested:
             result_dir = "/".join(parts)
         else:
-            project_name = os.path.basename(self.project.fn("").rstrip("/"))
+            project_name = (
+                os.path.basename(self.project.fn("").rstrip("/"))
+                if self.project is not None
+                else "results"
+            )
             result_dir = os.path.join(
                 project_name, "Results_" + self.mode, "/".join(parts)
             )
@@ -372,7 +441,7 @@ class General_Analysis:
         -----
         If save_csv is None, it is set to the class default
         """
-        assert isinstance(job, signac.job.Job), "job must be a signac.job.Job object"
+        assert is_job_like(job), "job must be a signac job or a JobContext"
         assert save_csv == None or isinstance(
             save_csv, bool
         ), "save_csv must be a boolean or None"
@@ -1118,7 +1187,7 @@ class General_Analysis:
         AssertionError
             If any of the required parameters are missing or not of the correct type or value
         """
-        assert isinstance(job, signac.job.Job), "job must be a signac.job.Job object"
+        assert is_job_like(job), "job must be a signac job or a JobContext"
         assert isinstance(
             z_choices, (Iterable, str)
         ), "z_choices must be Iterable or str"
@@ -1194,7 +1263,7 @@ class General_Analysis:
         AssertionError
             If any of the required parameters are missing or not of the correct type or value
         """
-        assert isinstance(job, signac.job.Job), "job must be a signac.job.Job object"
+        assert is_job_like(job), "job must be a signac job or a JobContext"
         assert isinstance(z_choice, (str)), "z_choice must be a str"
         assert z_choice in [
             "min_sse",
@@ -1248,7 +1317,7 @@ class General_Analysis:
         AssertionError
             If any of the required parameters are missing or not of the correct type or value
         """
-        assert isinstance(job, signac.job.Job), "job must be a signac.job.Job object"
+        assert is_job_like(job), "job must be a signac job or a JobContext"
         data_true = None
         # Check for prexisting data
         hp_data_path = os.path.join(job.fn("analysis_data"), "hyperparam_data.npy")
@@ -1384,7 +1453,7 @@ class General_Analysis:
             If any of the required parameters are missing or not of the correct type or value
             If the run_num or bo_iter are out of bounds
         """
-        assert isinstance(job, signac.job.Job), "job must be a signac.job.Job object"
+        assert is_job_like(job), "job must be a signac job or a JobContext"
         assert isinstance(run_num, (np.int64, int)), "run_num must be an int"
         assert isinstance(bo_iter, (np.int64, int)), "bo_iter must be an int"
         # Get Best Data
@@ -1508,7 +1577,7 @@ class General_Analysis:
         ValueError
             pair_id is out of bounds or an invalid string
         """
-        assert isinstance(job, signac.job.Job), "job must be a signac.job.Job object"
+        assert is_job_like(job), "job must be a signac job or a JobContext"
         assert isinstance(run_num, (np.int64, int)), "run_num must be an int"
         assert isinstance(bo_iter, (np.int64, int)), "bo_iter must be an int"
         assert isinstance(
@@ -3955,6 +4024,8 @@ class Deriv_Free_Anlys(General_Analysis):
                         {"low": row[0], "high": row[1]}
                         for row in self.simulator.bounds_theta_reg.T
                     ]
+                    import pygad  # lazy: only the GA derivative-free analysis needs pygad
+
                     Solution = pygad.GA(
                         num_generations=self.num_generations,
                         num_parents_mating=self.num_parents_mating,
