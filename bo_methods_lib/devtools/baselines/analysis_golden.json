@@ -1,5 +1,5 @@
 {
-  "get_study_data_signac": {
+  "get_run_dataframe": {
     "ok": true,
     "fp": [
       {
@@ -29,7 +29,7 @@
       ]
     ]
   },
-  "get_best_error": {
+  "best_error": {
     "ok": true,
     "fp": [
       {
@@ -49,7 +49,7 @@
       }
     ]
   },
-  "analyze_hypers": {
+  "hyperparameter_trajectories": {
     "ok": true,
     "fp": [
       {
@@ -96,11 +96,11 @@
       }
     ]
   },
-  "analyze_obj_vals": {
+  "objective_trajectories": {
     "ok": false,
     "error": "AttributeError: 'NoneType' object has no attribute 'find_jobs'"
   },
-  "analyze_thetas": {
+  "parameter_trajectories": {
     "ok": true,
     "fp": [
       {

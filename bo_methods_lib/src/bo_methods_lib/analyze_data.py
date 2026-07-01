@@ -28,7 +28,7 @@ import ast
 import re
 
 
-def open_file_helper(file_path):
+def load_gz(file_path):
     """
     Opens a .gz or .pickle file based on the extension
 
@@ -126,7 +126,7 @@ class General_Analysis:
     get_jobs_from_criteria(criteria_dict=None): Gets a pointer of all jobs
     str_to_array_df_col(str_arr): Used to turn arrays from csvs loaded to pd dataframes from strings into arrays
     get_df_all_jobs(criteria_dict = None, save_csv = False): Creates a dataframe of all information for a given experiment
-    get_study_data_signac(job, save_csv = None): Get best data from jobs and optionally save the csvs for the data
+    get_run_dataframe(job, save_csv = None): Get best data from jobs and optionally save the csvs for the data
     get_best(): Gets the best (as described from self.mode) performing data for each method in the criteria dict
     get_median(): Gets the median (as described from self.mode) performing data for each method in the criteria dict
     get_mean(): Gets the mean (as described from self.mode) performing data for each method in the criteria dict
@@ -137,12 +137,12 @@ class General_Analysis:
     save_data(data, save_path): Saves data to a file based on the file extension
     __z_choice_helper(z_choices, theta_true_data, data_type): Helper function to get the correct data and data names for plotting
     __preprocess_analyze(job, z_choice, data_type): Helper function to preprocess data for analysis
-    analyze_obj_vals(job, z_choices): Compiles objective data for plotting
-    analyze_thetas(job, z_choice): Compiles parameter set data for plotting
-    analyze_hypers(job): Compiles hyperparameter data for plotting
+    objective_trajectories(job, z_choices): Compiles objective data for plotting
+    parameter_trajectories(job, z_choice): Compiles parameter set data for plotting
+    hyperparameter_trajectories(job): Compiles hyperparameter data for plotting
     __rebuild_cs(sp_data): Rebuilds the CaseStudyParameters instance from the job statepoint data
-    analyze_parity_plot_data(job, run_num, bo_iter): Compiles parity plot data for plotting
-    analyze_heat_maps(job, run_num, bo_iter, pair_id, get_ei = False): Compiles heat map data for plotting
+    gp_parity_data(job, run_num, bo_iter): Compiles parity plot data for plotting
+    gp_heat_map_data(job, run_num, bo_iter, pair_id, get_ei = False): Compiles heat map data for plotting
     """
 
     # Class variables and attributes
@@ -370,7 +370,7 @@ class General_Analysis:
             found_data3, theta_bnds_data = self.load_data(tab_bnds_path)
             # If results don't exist or we are overwriting our csvs, create them
             if save_csv or not found_data1 or not found_data2 or not found_data3:
-                df_job, theta_true_data_w_bnds = self.get_study_data_signac(
+                df_job, theta_true_data_w_bnds = self.get_run_dataframe(
                     job, save_csv
                 )
                 # Change all Theta columns to arrays
@@ -405,7 +405,7 @@ class General_Analysis:
 
         # #Open Datafile to get theta_true if necessary
         if theta_true_data is not None:
-            results = open_file_helper(data_file)
+            results = load_gz(data_file)
             theta_true = results[0].simulator_class.theta_true
             theta_true_names = results[0].simulator_class.theta_true_names
             theta_true_bnds = results[0].simulator_class.bounds_theta_reg
@@ -414,7 +414,7 @@ class General_Analysis:
 
         return df_all_jobs, job_list, theta_true_data_w_bnds
 
-    def get_study_data_signac(self, job, save_csv=None):
+    def get_run_dataframe(self, job, save_csv=None):
         """
         Get best data from jobs and optionally save the csvs for the data
 
@@ -451,7 +451,7 @@ class General_Analysis:
         data_file = job.fn("BO_Results.gz")
 
         # Open the file and get the dataframe
-        results = open_file_helper(data_file)
+        results = load_gz(data_file)
 
         # Get statepoint info
         with open(job.fn("signac_statepoint.json"), "r") as json_file:
@@ -844,7 +844,7 @@ class General_Analysis:
             elif ext == ".npy":
                 data = np.load(path, allow_pickle=True)
             elif ext == ".pkl" or ext == ".gz" or ext == ".pickle":
-                data = open_file_helper(path)
+                data = load_gz(path)
             elif ext == ".json":
                 with open(path, "r") as file:
                     data = json.load(file)
@@ -989,7 +989,7 @@ class General_Analysis:
                 warnings.warn("z_choices must be 'acq', 'sse', or 'min_sse'.")
         return col_name, data_names
 
-    def get_best_error(self, job):
+    def best_error(self, job):
         # jobs = sorted(
         #     self.project.find_jobs(self.criteria_dict), key=lambda job: job._id
         # )
@@ -1020,8 +1020,8 @@ class General_Analysis:
                     sp_data = json.load(json_file)
                 method = GPBOMethod(MethodName(sp_data["meth_name_val"]))
                 # Open the smallest data file and pull the smallest sse_val from the training data
-                results_GPs = open_file_helper(smallest_file)
-                results = open_file_helper(job.fn("BO_Results.gz"))
+                results_GPs = load_gz(smallest_file)
+                results = load_gz(job.fn("BO_Results.gz"))
                 exp_data = results[
                     0
                 ].exp_data_class  # Exp Data will not change between runs
@@ -1100,7 +1100,7 @@ class General_Analysis:
         found_data2, theta_true_data = self.load_data(true_param_data_path)
         data_median = None
         if not found_data1 or not found_data2:
-            df_job, theta_true_data_w_bnds = self.get_study_data_signac(
+            df_job, theta_true_data_w_bnds = self.get_run_dataframe(
                 job, save_csv=False
             )
             theta_true_data = theta_true_data_w_bnds[0]
@@ -1158,7 +1158,7 @@ class General_Analysis:
 
         return df_job, data, data_true, sp_data, tot_runs, data_median
 
-    def analyze_obj_vals(self, job, z_choices):
+    def objective_trajectories(self, job, z_choices):
         """
         Gets the data into an array for for plotting any comination of sse, log_sse, and ei
 
@@ -1236,7 +1236,7 @@ class General_Analysis:
 
         return data, data_names, data_true, sp_data, data_true_med
 
-    def analyze_thetas(self, job, z_choice):
+    def parameter_trajectories(self, job, z_choice):
         """
         Gets the data into an array for for plotting parameter values
 
@@ -1292,7 +1292,7 @@ class General_Analysis:
 
         return data, data_names, data_true, sp_data
 
-    def analyze_hypers(self, job):
+    def hyperparameter_trajectories(self, job):
         """
         Gets the data into an array for for plotting hyperparameters
 
@@ -1333,7 +1333,7 @@ class General_Analysis:
             max_iters = sp_data["bo_iter_tot"]
 
         if self.save_csv or (not found_data1 and not found_data2):
-            loaded_results = open_file_helper(job.fn("BO_Results_GPs.gz"))
+            loaded_results = load_gz(job.fn("BO_Results_GPs.gz"))
             dim_hps = (
                 len(loaded_results[0].list_gp_emulator_class[0].trained_hyperparams[0])
                 + 2
@@ -1429,7 +1429,7 @@ class General_Analysis:
 
         return cs_params, method, gen_meth_theta, ep_enum
 
-    def analyze_parity_plot_data(self, job, run_num, bo_iter):
+    def gp_parity_data(self, job, run_num, bo_iter):
         """
         Generates parity plot for testing data
 
@@ -1484,8 +1484,8 @@ class General_Analysis:
         # Otherwise Generate it
         if self.save_csv or not found_data1:
             # Open file
-            results = open_file_helper(job.fn("BO_Results.gz"))
-            results_GP = open_file_helper(job.fn("BO_Results_GPs.gz"))
+            results = load_gz(job.fn("BO_Results.gz"))
+            results_GP = load_gz(job.fn("BO_Results_GPs.gz"))
             assert len(results) > run_idx, "run_num is out of bounds"
             assert (
                 len(results_GP[run_idx].list_gp_emulator_class) > bo_iter - 1
@@ -1541,7 +1541,7 @@ class General_Analysis:
 
         return test_data_obj
 
-    def analyze_heat_maps(self, job, run_num, bo_iter, pair_id, get_ei=False):
+    def gp_heat_map_data(self, job, run_num, bo_iter, pair_id, get_ei=False):
         """
         Generates/analyzes heat map data for the given run and iteration
 
@@ -1629,8 +1629,8 @@ class General_Analysis:
 
         # Generate driver class/ emulator class if data doesn't exist or we need to calculate acq
         if self.save_csv or data_not_found or data_needs_ei:
-            loaded_results = open_file_helper(job.fn("BO_Results.gz"))
-            loaded_results_GPs = open_file_helper(job.fn("BO_Results_GPs.gz"))
+            loaded_results = load_gz(job.fn("BO_Results.gz"))
+            loaded_results_GPs = load_gz(job.fn("BO_Results_GPs.gz"))
             assert len(loaded_results_GPs) > run_num, "run_num is out of bounds"
             assert (
                 len(loaded_results_GPs[run_num].list_gp_emulator_class) > bo_iter
@@ -2954,7 +2954,7 @@ class LS_Analysis(General_Analysis):
                     tot_runs_cs = 5
 
             # Open smallest job file
-            results = open_file_helper(job.fn("BO_Results.gz"))
+            results = load_gz(job.fn("BO_Results.gz"))
             # Get Experimental data and Simulator objects used in problem
             exp_data = results[0].exp_data_class
             simulator = results[0].simulator_class
@@ -3806,7 +3806,7 @@ class Deriv_Free_Anlys(General_Analysis):
                     tot_runs_cs = 5
 
             # Open smallest job file
-            results = open_file_helper(job.fn("BO_Results.gz"))
+            results = load_gz(job.fn("BO_Results.gz"))
             # Get Experimental data and Simulator objects used in problem
             exp_data = results[0].exp_data_class
             simulator = results[0].simulator_class

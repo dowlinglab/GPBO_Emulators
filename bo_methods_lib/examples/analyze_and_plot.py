@@ -49,7 +49,7 @@ def main():
         {"cs_name_val": cs_num, "meth_name_val": method_val},
         project=None, mode="act", save_csv=False,
     )
-    df, (theta_true, _bnds) = analyzer.get_study_data_signac(jc)
+    df, (theta_true, _bnds) = analyzer.get_run_dataframe(jc)
     print("True parameters:", theta_true)
     print("Tabulated results (tail):")
     print(df[["BO Iter", "Min Obj Act Cum", "Theta Obj Act Cum"]].tail().to_string(index=False))

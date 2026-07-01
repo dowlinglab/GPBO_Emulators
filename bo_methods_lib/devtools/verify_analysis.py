@@ -79,7 +79,7 @@ def build_fixture():
     with gzip.open(os.path.join(ws, "BO_Results_GPs.gz"), "wb") as f:
         pickle.dump(res_gp, f)
     # Statepoint keys the per-run analysis methods read. bo_runs_in_job / bo_iter_tot mirror the
-    # fixture's bo_run_tot=1 and bo_iter_tot=3 above; analyze_thetas/analyze_hypers need them to
+    # fixture's bo_run_tot=1 and bo_iter_tot=3 above; parameter_trajectories/hyperparameter_trajectories need them to
     # size their (runs x iters x dim) arrays. w_noise is read by the objective-analysis path.
     sp = {"cs_name_val": 1, "meth_name_val": 7, "ep_enum_val": 1, "bo_run_num": 1,
           "bo_run_tot": 1, "kernel_enum_val": 1, "gen_meth_theta": 1,
@@ -95,17 +95,17 @@ def run_analysis(ws):
     ga = General_Analysis({"cs_name_val": 1, "meth_name_val": 7}, project=None,
                           mode="act", save_csv=False)
     out = {}
-    # analyze_thetas / analyze_hypers exercise the per-run column readers signac-free (the columns
-    # they read must stay consistent with get_study_data_signac's df across renames). analyze_obj_vals
+    # parameter_trajectories / hyperparameter_trajectories exercise the per-run column readers signac-free (the columns
+    # they read must stay consistent with get_run_dataframe's df across renames). objective_trajectories
     # is intentionally recorded as ok=False: its "objs" path builds LS_Analysis, which needs a live
     # signac project for the least-squares reference values, so it cannot run signac-free. That is the
     # package/paper boundary, not a regression -- the golden simply pins that expectation.
     checks = {
-        "get_study_data_signac": lambda: ga.get_study_data_signac(jc),
-        "get_best_error": lambda: ga.get_best_error(jc),
-        "analyze_hypers": lambda: ga.analyze_hypers(jc),
-        "analyze_obj_vals": lambda: ga.analyze_obj_vals(jc, ["min_sse", "sse", "acq"]),
-        "analyze_thetas": lambda: ga.analyze_thetas(jc, "min_sse"),
+        "get_run_dataframe": lambda: ga.get_run_dataframe(jc),
+        "best_error": lambda: ga.best_error(jc),
+        "hyperparameter_trajectories": lambda: ga.hyperparameter_trajectories(jc),
+        "objective_trajectories": lambda: ga.objective_trajectories(jc, ["min_sse", "sse", "acq"]),
+        "parameter_trajectories": lambda: ga.parameter_trajectories(jc, "min_sse"),
     }
     for name, fn in checks.items():
         try:

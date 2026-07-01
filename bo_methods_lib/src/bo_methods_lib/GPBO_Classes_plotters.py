@@ -36,14 +36,14 @@ class Plotters:
     --------------
     __init__(analyzer, save_figs = False): Constructor method
     plot_one_obj_all_methods(z_choice, log_data = False, title = None): Plots SSE, Min SSE, or EI values vs BO iter for all BO Methods at the best runs
-    plot_hypers(job, title = None): Plots hyperparameters vs BO Iter for all methods
-    plot_thetas(job, z_choice, title = None): Plots parameter sets vs BO Iter for all methods
+    plot_hyperparameters(job, title = None): Plots hyperparameters vs BO Iter for all methods
+    plot_parameters(job, z_choice, title = None): Plots parameter sets vs BO Iter for all methods
     __plot_2D_general(data, data_names, data_true, y_label, title, log_data): Plots 2D values of the same data type (ei, sse, min sse) on multiple subplots
     custom_format(x, pos): Custom format for 10x notation
     plot_objs_all_methods(z_choices, log_data = False, title = None): Plots EI, SSE, Min SSE, and EI values vs BO iter for all 7 methods
     __get_z_plot_names_hms(z_choice): Returns the names of the z values for the plot
     plot_hms_all_methods(z_choice, log_data = False, title = None): Plots SSE, Min SSE, or EI values vs BO iter for all BO Methods at the best runs
-    plot_hms_gp_compare(z_choice, log_data = False, title = None): Plots comparison of y_sim, GP_mean, GP_stdev, and EI at the best runs
+    plot_gp_fit(z_choice, log_data = False, title = None): Plots comparison of y_sim, GP_mean, GP_stdev, and EI at the best runs
     __scale_z_data(data, z_choice): Scales the z data based on the z choice
     __set_ylab_from_z(z_choice): Returns the y label based on the z choice
     __get_data_to_bo_iter_term(data): Returns the data up to the termination of the BO iteration
@@ -51,7 +51,7 @@ class Plotters:
     __create_subplots(subplots_needed, sharex = False, sharey = 'none'): Creates subplots based on the number of subplots needed
     __set_subplot_details(ax, x_space, data_df_j, x_label, y_label, title): Sets the details of the subplot
     __set_plot_titles(fig, title, x_label, y_label): Sets the title and labels of the plot
-    make_parity_plots(): Makes parity plots for all methods
+    plot_parity(): Makes parity plots for all methods
     """
 
     # Class variables and attributes
@@ -175,9 +175,9 @@ class Plotters:
             # Assert job exists, if it does, great,
             # Get data
             data, data_names, data_true, sp_data, data_true_med = (
-                self.analyzer.analyze_obj_vals(job_pointer[i], z_choice)
+                self.analyzer.objective_trajectories(job_pointer[i], z_choice)
             )
-            be, be_theta = self.analyzer.get_best_error(job_pointer[i])
+            be, be_theta = self.analyzer.best_error(job_pointer[i])
             GPBO_method_val = sp_data["meth_name_val"]
 
             shrt_name = GPBOMethod(MethodName(GPBO_method_val)).report_name
@@ -428,7 +428,7 @@ class Plotters:
 
         return
 
-    def plot_hypers(self, job, title=None):
+    def plot_hyperparameters(self, job, title=None):
         """
         Plots hyperparameters vs BO Iter for all methods
 
@@ -441,7 +441,7 @@ class Plotters:
         """
         assert is_job_like(job), "job must be a signac job or a JobContext"
         assert isinstance(title, str) or title is None, "title must be a string or None"
-        data, data_names, data_true, sp_data = self.analyzer.analyze_hypers(job)
+        data, data_names, data_true, sp_data = self.analyzer.hyperparameter_trajectories(job)
         y_label = "Value"
         title = "Hyperparameter Values"
         fig = self.__plot_2D_general(data, data_names, data_true, y_label, title, False)
@@ -453,7 +453,7 @@ class Plotters:
             plt.show()
             plt.close()
 
-    def plot_thetas(self, job, z_choice, title=None):
+    def plot_parameters(self, job, z_choice, title=None):
         """
         Plots parameter sets vs BO Iter for all methods for a give z_choice (min_sse, sse, or acq)
 
@@ -474,10 +474,10 @@ class Plotters:
             "acq",
         ], "z_choice must be one of 'min_sse', 'sse', or 'acq'"
         assert isinstance(title, str) or title is None, "title must be a string or None"
-        data, data_names, data_true, sp_data = self.analyzer.analyze_thetas(
+        data, data_names, data_true, sp_data = self.analyzer.parameter_trajectories(
             job, z_choice
         )
-        be, be_theta = self.analyzer.get_best_error(job)
+        be, be_theta = self.analyzer.best_error(job)
         GPBO_method_val = sp_data["meth_name_val"]
         # Create label based on method #
         meth_label = self.method_names[GPBO_method_val - 1]
@@ -731,9 +731,9 @@ class Plotters:
         for i in range(len(job_pointer)):
             # Get data
             data, data_names, data_true, sp_data, data_true_med = (
-                self.analyzer.analyze_obj_vals(job_pointer[i], z_choices)
+                self.analyzer.objective_trajectories(job_pointer[i], z_choices)
             )
-            be, be_theta = self.analyzer.get_best_error(job_pointer[i])
+            be, be_theta = self.analyzer.best_error(job_pointer[i])
             GPBO_method_val = sp_data["meth_name_val"]
             # Get number of iterations to add at the beginning by grabbing the length of theta_true
             cs_class = get_cs_class_from_val(sp_data["cs_name_val"])
@@ -951,7 +951,7 @@ class Plotters:
         z_choices: str
             One of "sse_sim", "sse_mean", "sse_var", or "acq". The values that will be plotted
         sim_sse_var_ei: tuple(np.ndarray, len=4) or tuple(np.ndarray, np.ndarray, np.ndarray, None)
-            Tuple of the data from the self.analyzer.analyze_heat_maps() method
+            Tuple of the data from the self.analyzer.gp_heat_map_data() method
 
         Returns
         --------
@@ -1069,7 +1069,7 @@ class Plotters:
             method_list_plt = [df_best["BO Method"].iloc[i]]
             get_ei = False
             # Get data
-            analysis_list = self.analyzer.analyze_heat_maps(
+            analysis_list = self.analyzer.gp_heat_map_data(
                 job_list_best[i], emph_runs[i], emph_iters[i], pair, get_ei=get_ei
             )
             sim_sse_var_ei, test_mesh, param_info_dict, sp_data = analysis_list
@@ -1429,7 +1429,7 @@ class Plotters:
             else:
                 get_ei = False
             # Get data
-            analysis_list = self.analyzer.analyze_heat_maps(
+            analysis_list = self.analyzer.gp_heat_map_data(
                 job_list_best[i], emph_runs[i], emph_iters[i], pair, get_ei=get_ei
             )
             sim_sse_var_ei, test_mesh, param_info_dict, sp_data = analysis_list
@@ -1810,7 +1810,7 @@ class Plotters:
 
         return plt.show()
 
-    def plot_hms_gp_compare(
+    def plot_gp_fit(
         self,
         job,
         run_num,
@@ -1890,7 +1890,7 @@ class Plotters:
         ), "levels must be int or have the same length as z_choices"
         # Get all data for subplots needed
         get_ei = True if "acq" in z_choices else False
-        analysis_list = self.analyzer.analyze_heat_maps(
+        analysis_list = self.analyzer.gp_heat_map_data(
             job, run_num, bo_iter, pair, get_ei=get_ei
         )
         sim_sse_var_ei, test_mesh, param_info_dict, sp_data = analysis_list
@@ -2160,7 +2160,7 @@ class Plotters:
         Parameters
         -----------
         sim_sse_var_ei: tuple(np.ndarray, len=4) or tuple(np.ndarray, np.ndarray, np.ndarray, None)
-            Tuple of the data from the self.analyzer.analyze_heat_maps() method
+            Tuple of the data from the self.analyzer.gp_heat_map_data() method
         sp_data: dict
             Dictionary of the data from the json file
         log_data: bool
@@ -2513,7 +2513,7 @@ class Plotters:
             fig.supylabel(y_label, fontsize=self.other_fntsz, fontweight="bold")
         return
 
-    def make_parity_plots(self):
+    def plot_parity(self):
         """
         Makes Parity plots of validation and true data for selected methods in best
         """
@@ -2541,7 +2541,7 @@ class Plotters:
             # Only plot data if axis is visible
             if i < subplots_needed:
                 # Get the test data associated with the best job
-                test_data = self.analyzer.analyze_parity_plot_data(
+                test_data = self.analyzer.gp_parity_data(
                     job_list_best[i], runs[i], iters[i]
                 )
 
