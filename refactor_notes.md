@@ -8,9 +8,10 @@ lessons learned, committed alongside the code. Updated as work proceeds.
 Branch: `refactor_into_package` (this repo stays the full-history archive; the finished
 package will be copied into a fresh clean-slate repo).
 
-> **Current status:** Phases 0, 1 DONE. Phase 2 in progress: 2a (compile=False) & 2b
-> (lazy Tasmanian/pyomo) committed; 2c (GP backend abstraction) code complete, under
-> regression verification; 2d (bug fixes) pending.
+> **Current status:** Phases 0, 1, 2 DONE and committed. Phase 2 (compile=False, lazy imports,
+> GP backend abstraction, bug fixes) fully re-verified: full 77-config baseline re-run gives
+> 76/76 previously-passing configs MATCH bit-for-bit + CS12 m6 now passing = **77/77**.
+> **Next: Phase 3 (decouple analysis/plotting from signac).**
 > This file is the authoritative, committed plan-of-record — read it first after any context
 > compaction. (`~/.claude/plans/magical-shimmying-zebra.md` is an uncommitted, possibly stale mirror.)
 
@@ -32,8 +33,8 @@ package will be copied into a fresh clean-slate repo).
 |------|-------|--------|
 | 0 | Stand up `gpbo-dev` env; capture golden regression baseline | **DONE** |
 | 1 | Packaging skeleton (`src/` layout, single `pyproject.toml`, real `__init__.py`, drop cruft) | **DONE** |
-| 2 | Modernize + abstract GP backend (gpflow behind an interface; adopt `compile=False`) | next |
-| 3 | Decouple analysis/plotting from signac | |
+| 2 | Modernize + abstract GP backend (gpflow behind an interface; adopt `compile=False`) | **DONE** |
+| 3 | Decouple analysis/plotting from signac | next |
 | 4 | Examples: all 11 case studies, signac-free | |
 | 5 | Tests: restore unit tests + regression vs. golden baseline | |
 | 6 | Docs & repo hygiene | |

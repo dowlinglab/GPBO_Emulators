@@ -1,21 +1,15 @@
 # Golden Regression Baseline
 
-Captured 2026-06-30 on `gpbo-dev` (gpflow 2.9.1 / TF 2.15, macOS arm64).
+Captured 2026-07-01 on `gpbo-dev` (gpflow 2.9.1 / TF 2.15, macOS arm64). Re-verified bit-for-bit after Phase 2 (backend abstraction + bug fixes).
 
-**Purpose:** deterministic reference values to verify the package refactor preserves behavior. NOT paper-fidelity (reduced knobs for speed).
+**Purpose:** deterministic reference values to verify the refactor preserves behavior. NOT paper-fidelity (reduced knobs for speed).
 
 ## Config (fixed)
 
-- iters=3, retrain_GP=3, reoptimize_obj=3, runs=1
-- sim_seed=1, run_seed=1, kernel=Matern5/2, ep0=1 (constant)
-- GP optimizer: `gpflow.optimizers.Scipy().minimize(compile=False)` (deterministic; see memory)
-- Full per-iteration trajectories in `full/cs<CS>_m<M>.json`
+- iters=3, retrain_GP=3, reoptimize_obj=3, runs=1; sim_seed=1, run_seed=1, kernel=Matern5/2, ep0=1
+- GP optimizer: gpflow Scipy.minimize(compile=False) (deterministic). Full trajectories in `full/cs<CS>_m<M>.json`
 
-## Result: 76/77 ok. Determinism rechecks (CS1m1, CS2m1, CS11m1): all PASS (bit-identical).
-
-Known failure: **CS12 m6** (Monte Carlo) — deterministic crash in acquisition opt (see memory `gpbo-cs12-mc-acq-bug`).
-
-## Per-config best objective (`Min Obj Act Cum`, final iter)
+## Result: 77/77 ok (CS12 m6 fixed in Phase 2d).
 
 | CS | Case Study | Method | best obj | why_term | wall s | ok |
 |----|-----------|--------|----------|----------|-------:|----|
@@ -59,7 +53,7 @@ Known failure: **CS12 m6** (Monte Carlo) — deterministic crash in acquisition 
 | 12 | Yield-Loss | B1 Independence | 4.7583762611 | max_budget | 48.26 | Y |
 | 12 | Yield-Loss | B2 Log Ind | 3.713943005 | max_budget | 71.69 | Y |
 | 12 | Yield-Loss | C2 Sparse Grid | 4.6162780332 | max_budget | 38.77 | Y |
-| 12 | Yield-Loss | D2 Monte Carlo | None | None | 7.8 | **N** |
+| 12 | Yield-Loss | D2 Monte Carlo | 4.6162780332 | max_budget | 52.11 | Y |
 | 12 | Yield-Loss | E[SSE] | 26.1806776884 | max_budget | 44.51 | Y |
 | 13 | Log Logistic | A1 Conventional | 2.760675211 | max_budget | 25.61 | Y |
 | 13 | Log Logistic | A2 Log Conv | 0.886751012 | max_budget | 13.07 | Y |

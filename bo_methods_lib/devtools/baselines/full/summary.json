@@ -29,7 +29,8 @@
     "retrain_gp": 3,
     "reopt_obj": 3,
     "sim_seed": 1,
-    "run_seed": 1
+    "run_seed": 1,
+    "phase2_reverified": true
   },
   "summary": [
     {
@@ -401,11 +402,11 @@
     {
       "cs_val": 12,
       "method_val": 6,
-      "ok": false,
-      "attempts": 3,
-      "wall_sec": 7.8,
-      "best_sse": null,
-      "why_term": null
+      "ok": true,
+      "attempts": 1,
+      "wall_sec": 52.11,
+      "best_sse": 4.6162780332,
+      "why_term": "max_budget"
     },
     {
       "cs_val": 12,
