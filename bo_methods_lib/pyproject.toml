@@ -79,3 +79,9 @@ default-tag = "0.0.0"
 
 [tool.versioningit.write]
 file = "src/bo_methods_lib/_version.py"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "slow: end-to-end tests that build/train GPs (deselect with '-m \"not slow\"')",
+]
