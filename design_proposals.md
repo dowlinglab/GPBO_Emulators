@@ -50,8 +50,11 @@ class CaseStudy:
 More OO/discoverable and natural for stateful models, but more ceremony for the common case. I'd
 reserve subclassing as the escape hatch and keep the dataclass as the default.
 
-**DECIDED: dataclass-with-callable + built-in validation** (`__post_init__`). Validation checks
-(fail fast with clear messages):
+**DECIDED & IMPLEMENTED (inc 7a):** dataclass-with-callable + built-in validation (`__post_init__`).
+The class is named **`CalibrationProblem`** (not `CaseStudy` — these are model-calibration problems;
+"case study" was paper framing). `get_case_study(n)` returns the 11 built-ins as `CalibrationProblem`
+instances; `make_case_study_simulator(problem, noise_mean, noise_std, seed)` builds the internal
+`Simulator`. Validation checks (fail fast with clear messages):
 - `len(param_names) == len(param_bounds)`; each bound is `(lo, hi)` with `lo < hi`.
 - Consistency with the model `f(theta, x)`: a trial evaluation at a mid-bounds `theta` (and a sample
   `x`) must run and return a finite `y` of the expected shape — this catches a `theta`-dimension

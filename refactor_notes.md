@@ -14,11 +14,13 @@ package will be copied into a fresh clean-slate repo).
 > committed: safety-net prep, **inc 1** (enum+`GPBOMethod` renames), **inc 2** (class renames),
 > **inc 3** (method renames + finished analysis net), **inc 4** (analysis/plotting method renames),
 > **inc 5** (`MethodName` descriptive members + dropped `Objective` enum), **inc 6** (`BOConfig`
-> `@dataclass`) — all gate-green (golden 9/9, analysis net 5/5). Naming settled in `naming_review.md`;
-> the 4 design questions are **DECIDED** in `design_proposals.md`. **Next: `CaseStudy` dataclass +
-> case-study module fns → emulator property/collapse renames → `Data` typed split → module split (do the DEFERRED
-> DataFrame column-string renames here, in `results.py`, with named constants) → `BODriver`
-> decomposition → GP-diagnostics API.** See "Next increments" section for the full ordered list.
+> `@dataclass`), **inc 7a** (`CalibrationProblem` dataclass + `get_case_study`/`make_case_study_simulator`)
+> — all gate-green (golden ≥9/9, analysis net 5/5). Naming settled in `naming_review.md`; the 4 design
+> questions are **DECIDED** in `design_proposals.md`. **Next: 7b migrate call sites to the
+> CalibrationProblem-first API (+ real-calibration example) → emulator property/collapse renames
+> (`n_theta`/`fit()`/`predict()`/`expected_improvement()`, `ObjectiveGP`/`EmulatorGP`) → `Data` typed
+> split → module split (do the DEFERRED DataFrame column-string renames here, in `results.py`, with
+> named constants) → `BODriver` decomposition → GP-diagnostics API.** See "Next increments" for the full list.
 > This file is the authoritative, committed plan-of-record — read it first after any context
 > compaction. Companions: `naming_review.md` (per-name), `design_proposals.md` (the 4 decisions).
 > GP-diagnostics API (former Phase 4b) is folded into the redesign. Phases 5 (tests) / 6 (docs) /
@@ -393,6 +395,18 @@ written against the new design; the old (retired) tests are not restored.
   column names can be centralized as constants — the identical English phrases (`BO Method`,
   `Max Evals`, `Termination`, `Min Obj Cum.`) also appear in the paper/LS dfs + statepoint keys, and
   the net's fingerprints are name-independent, so blind string replace is unsafe here.
+- **Inc 7a** ✅ (commit `ffab424`) **`CalibrationProblem` dataclass** (design Q1; named
+  `CalibrationProblem`, not `CaseStudy` — per user, these are calibration problems). `model(theta,x)`
+  + `param_names`/`param_bounds` + `experimental_data` (real) XOR `true_params` (synthetic);
+  `__post_init__` validation incl. a trial `model()` eval. `get_case_study(n)` → the 11 built-ins as
+  `CalibrationProblem`s; `make_case_study_simulator(problem, noise_mean, noise_std, seed)` → Simulator.
+  `simulator_helper_test_fxns` now DELEGATES through this path (golden gate proves equivalence).
+  **Picklability:** built-in models wrap `calc_y_fxn`+args via module-level adapter classes
+  (`_CaseStudyModel`, `_CalcYFromModel`), NOT closures — BO_Results pickle the Simulator; the analysis
+  net caught a closure regression. `get_cs_class_from_val` kept as the internal helper (plotter/paper
+  callers read CS-class attrs). Gate 11/11 (incl. CS2 Müller + CS16/17 uniquac — all 3 args-bearing
+  paths); net 5/5. **7b (next):** migrate call sites to the CalibrationProblem-first API + add a
+  real-calibration (`experimental_data`) example.
 - **Inc 6** ✅ (commit `1aca927`) `CaseStudyParameters` → `BOConfig` `@dataclass(eq=False)`. Fields
   keep the same order+defaults (all call sites are positional → unchanged); validation + derived
   values (DateTime default, cs_name Enum→.name coercion, lenscl list→array) moved to `__post_init__`;
@@ -441,8 +455,10 @@ gp_heat_map_data`, `get_study_data_signac→get_run_dataframe`. Module fns:
 
 ### Next increments (design Qs resolved), each golden-gated
 DONE: method renames → analysis-layer net → analysis-method renames → `MethodName` members + drop
-`Objective` → `BOConfig` dataclass. **Remaining:** `CaseStudy` dataclass + module case-study fns
-(`get_cs_class_from_val→get_case_study`,
+`Objective` → `BOConfig` dataclass → `CalibrationProblem` dataclass + `get_case_study`/
+`make_case_study_simulator` (inc 7a). **Remaining:** 7b migrate call sites to the CalibrationProblem-first
+API + real-calibration example (old fn kept:
+`get_cs_class_from_val`,
 `simulator_helper_test_fxns→make_case_study_simulator`) → property/collapse renames on the emulators
 (`get_num_theta→n_theta` etc.; 3-step init→`fit()`; `eval_*→predict()/predict_sse()/
 expected_improvement()`; `ExpectedImprovement` strategy-at-construction) → `Data` typed split (alias
