@@ -47,6 +47,43 @@ Consequence: the project-level classes still in `analyze_data.py` (`All_CS_Analy
 signac but need a live signac project to run. They are **not** further decoupled (Phase 3 stops at
 the per-run methods); they get physically moved to `paper/` during clean-repo assembly (Phase 7).
 
+### Detailed classification (from the codebase reanalysis)
+
+**PACKAGE (installed):**
+- Core algorithm: Simulator, Data, GP_Emulator/Type_1/Type_2, Expected_Improvement, GPBO_Driver,
+  enums (`GPBO_Classes_New.py`); case studies (`GPBO_Class_fxns.py`).
+- GP diagnostics surface (already in `GP_Emulator`): `train_gp`, `set_train_test_data`,
+  `eval_gp_mean_var_test/val/misc`, `trained_hyperparams`, `fit_gp_model`, `posterior`,
+  `train_data`/`test_data`. Ergonomic wrapper to be ADDED (see decisions).
+- Per-run analysis (`General_Analysis` per-job methods): `get_study_data_signac`,
+  `analyze_obj_vals/thetas/hypers`, `analyze_parity_plot_data`, `analyze_heat_maps`,
+  `get_best_error` — all signac-free via `JobContext`.
+- Per-run/diagnostic plots (`Plotters`): `plot_hypers`, `plot_thetas`, `make_parity_plots`,
+  `plot_hms_gp_compare`.
+- Utilities: `open_file_helper`, `load_data`/`save_data`, `JobContext`, `is_job_like`.
+
+**PAPER (`paper/`, not installed):**
+- `General_Analysis` multi-job methods: `get_df_all_jobs`, `get_best/median/mean_data`,
+  `get_best_all_runs`, `__get_job_list`.
+- Whole classes: `All_CS_Analysis`, `LS_Analysis` (NLS), `Deriv_Free_Anlys` (GA/NM/SHGO benchmarks).
+- `Plotters` paper figures: `*_all_methods`, `plot_local_min_hms`, `hist_categ_min`,
+  `plot_nlr_heat_maps`; `All_CS_Plotter` (`make_bar_charts`, `make_derivfree_bar`).
+- All `make_*.py`, `init_*.py`, `project_*.py`, CRC templates (confirmed: all require a populated
+  signac workspace).
+
+`General_Analysis` and `Plotters` are **split classes** — the package/paper boundary runs through
+them, not between classes.
+
+### Decisions (reanalysis)
+1. **Add a user-facing GP-diagnostics API now** (new package module): a convenience GP-fit entry
+   point that hides the 16-arg `Type_*_GP_Emulator` constructor; a fit report (R²/RMSE/MAPE on
+   held-out data, kernel condition number, hyperparameter summary); and a parity/GP-vs-actual
+   diagnostic plot. Goal: users examine a GP after initial sampling/training, before running BO.
+   Builds on existing `GP_Emulator` internals. → new phase below.
+2. **Split classes = base-in-package + paper-extension.** Package keeps a base class with the
+   per-run/diagnostic methods; `paper/` defines a subclass/mixin adding the multi-job/benchmark/
+   figure methods. The physical split happens in Phase 7 (clean-repo assembly).
+
 ## Phased plan
 
 | Phase | Scope | Status |
@@ -56,7 +93,8 @@ the per-run methods); they get physically moved to `paper/` during clean-repo as
 | 2 | Modernize + abstract GP backend (gpflow behind an interface; adopt `compile=False`) | **DONE** |
 | 3 | Decouple analysis/plotting from signac | **DONE** |
 | 4 | Examples: all 11 case studies, signac-free | next |
-| 5 | Tests: restore unit tests + regression vs. golden baseline | |
+| 4b | GP-diagnostics API (fit + report + parity plot) — user-facing | |
+| 5 | Tests: restore unit tests + regression vs. golden baseline (+ diagnostics) | |
 | 6 | Docs & repo hygiene | |
 | 7 | Copy into fresh clean-slate repo | |
 
@@ -89,6 +127,14 @@ Phases 0–1 are written up in their own sections below. Remaining phases:
     `GPBO_Driver(...).run_bo_restarts(job=None)`. Small budgets/fixed seeds. Müller examples (CS2/CS3)
     need the `muller` extra + ipopt. Add `examples/README.md` mapping scripts → paper case studies.
 
+- **Phase 4b — GP-diagnostics API (user-facing)**
+  - New package module (e.g. `diagnostics.py`): (1) a convenience GP-fit entry point wrapping the
+    `Type_1/Type_2_GP_Emulator` construction + `set_train_test_data` + `train_gp` (hides the 16
+    positional args); (2) `gp_fit_report(...)` returning R²/RMSE/MAPE on held-out data, kernel
+    condition number, and a trained-hyperparameter summary; (3) a parity / GP-vs-actual diagnostic
+    plot (mean ±1.96σ). Built on existing `GP_Emulator` internals; testable on case-study data.
+  - Add an `examples/inspect_gp_fit.py` showing "sample → train GP → inspect fit → then run BO".
+
 - **Phase 5 — Tests (PyTest: unit + regression)**
   - Unit: restore the deleted suite from git `6ae4743^:bo_methods_lib/tests/` into `tests/unit/`, fix
     import/constructor drift, adapt to the backend abstraction.
@@ -115,9 +161,12 @@ Phases 0–1 are written up in their own sections below. Remaining phases:
     into a new dir, `git init`, single initial commit. No history, no `workspace/`, no result blobs.
   - Create a `paper/` subdir (NOT installed) and move the paper-reproduction code there: the signac
     scripts (`init_*.py`, `project_*.py`), CRC templates, `make_*.py` figure scripts, and the
-    project-level analysis classes (`All_CS_Analysis`, `LS_Analysis`, `Deriv_Free_Anlys`,
-    `get_averages`) split out of `analyze_data.py`. Installed package keeps only the signac-free
-    per-run analysis + `JobContext` + `Plotters`.
+    project-level/benchmark analysis (`All_CS_Analysis`, `LS_Analysis`, `Deriv_Free_Anlys`).
+  - Split the mixed classes (decision 2): package keeps `General_Analysis` / `Plotters` with only
+    the per-run + diagnostic methods; `paper/` adds a subclass/mixin with the multi-job aggregation
+    (`get_df_all_jobs`, `get_best/median/mean_data`) and paper figures (`*_all_methods`,
+    `plot_local_min_hms`, `hist_categ_min`, bar charts). Installed package = signac-free per-run
+    analysis + diagnostics + `JobContext`.
 
 ---
 
