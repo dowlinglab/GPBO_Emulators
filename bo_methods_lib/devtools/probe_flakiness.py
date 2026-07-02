@@ -40,7 +40,7 @@ def run_once(cs_val, meth_val, iters, runs):
         MethodName, EpSchedule, Kernel, GenMethod,
         GPBOMethod, ExplorationBias, BOConfig, GPBODriver,
     )
-    from bo_methods_lib.GPBO_Class_fxns import (
+    from bo_methods_lib.case_studies import (
         get_case_study, make_case_study_simulator,
     )
     X_VALS = {

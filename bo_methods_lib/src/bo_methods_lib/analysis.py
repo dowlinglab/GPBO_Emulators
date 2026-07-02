@@ -18,7 +18,7 @@ import string
 # pygad is imported lazily inside the genetic-algorithm method that uses it.
 
 
-from .GPBO_Class_fxns import *
+from .case_studies import *
 from .GPBO_Classes_New import *
 
 import pickle

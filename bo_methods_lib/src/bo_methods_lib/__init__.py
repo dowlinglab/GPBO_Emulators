@@ -1,7 +1,7 @@
 """bo_methods_lib — Gaussian-process Bayesian optimization for nonlinear model calibration.
 
 Public API for the core algorithm (signac-free). The analysis/plotting modules
-(``analyze_data``, ``GPBO_Classes_plotters``) are intentionally NOT imported here
+(``analysis``, ``plotting``) are intentionally NOT imported here
 because they currently depend on signac; import them explicitly if needed (and see
 the ``analysis`` optional dependency group). They will be decoupled in a later phase.
 """
@@ -26,7 +26,7 @@ from .GPBO_Classes_New import (
     GPBODriver,
 )
 
-from .GPBO_Class_fxns import (
+from .case_studies import (
     CalibrationProblem,
     get_case_study,
     make_case_study_simulator,

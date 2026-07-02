@@ -18,7 +18,7 @@ from bo_methods_lib.GPBO_Classes_New import (
     BOConfig,
     GPBODriver,
 )
-from bo_methods_lib.GPBO_Class_fxns import (
+from bo_methods_lib.case_studies import (
     get_case_study,
     make_case_study_simulator,
 )

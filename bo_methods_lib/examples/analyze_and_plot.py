@@ -20,7 +20,7 @@ matplotlib.use("Agg")  # headless-safe
 import matplotlib.pyplot as plt
 
 from common import run_case_study
-from bo_methods_lib.analyze_data import JobContext, General_Analysis
+from bo_methods_lib.analysis import JobContext, General_Analysis
 
 
 def main():

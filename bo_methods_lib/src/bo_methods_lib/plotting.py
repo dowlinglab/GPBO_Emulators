@@ -19,9 +19,9 @@ import matplotlib.pyplot as plt
 import matplotlib.colors as colors
 import matplotlib.ticker as ticker
 from .GPBO_Classes_New import Data, MethodName
-from .analyze_data import *
-from .analyze_data import is_job_like, JobContext  # explicit (robust if analyze_data adds __all__)
-from .GPBO_Class_fxns import get_cs_class_from_val
+from .analysis import *
+from .analysis import is_job_like, JobContext  # explicit (robust if analysis adds __all__)
+from .case_studies import get_cs_class_from_val
 
 import warnings
 

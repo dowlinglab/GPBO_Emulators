@@ -17,7 +17,7 @@ from bo_methods_lib.GPBO_Classes_New import (
     MethodName, EpSchedule, Kernel, GenMethod,
     GPBOMethod, ExplorationBias, BOConfig, GPBODriver,
 )
-from bo_methods_lib.GPBO_Class_fxns import get_case_study, make_case_study_simulator
+from bo_methods_lib.case_studies import get_case_study, make_case_study_simulator
 
 
 def main():

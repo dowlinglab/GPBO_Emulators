@@ -60,7 +60,7 @@ def build_fixture():
         MethodName, EpSchedule, Kernel, GenMethod,
         GPBOMethod, ExplorationBias, BOConfig, GPBODriver,
     )
-    from bo_methods_lib.GPBO_Class_fxns import get_case_study, make_case_study_simulator
+    from bo_methods_lib.case_studies import get_case_study, make_case_study_simulator
 
     method = GPBOMethod(MethodName(7))
     problem = get_case_study(1)
@@ -91,7 +91,7 @@ def build_fixture():
 
 
 def run_analysis(ws):
-    from bo_methods_lib.analyze_data import JobContext, General_Analysis
+    from bo_methods_lib.analysis import JobContext, General_Analysis
     jc = JobContext(ws, json.load(open(os.path.join(ws, "signac_statepoint.json"))), job_id="fix")
     ga = General_Analysis({"cs_name_val": 1, "meth_name_val": 7}, project=None,
                           mode="act", save_csv=False)
