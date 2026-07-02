@@ -1,60 +1,55 @@
 name: CI
 
 on:
-  # GitHub has started calling new repo's first branch "main" https://github.com/github/renaming
-  # The cookiecutter uses the "--initial-branch" flag when it runs git-init
   push:
     branches:
-      - "GPBO_Classes_ci"
+      - main
+      - refactor_into_package
   pull_request:
     branches:
-      - "GPBO_Classes_ci"
+      - main
   schedule:
-    # Weekly tests run on main by default:
-    #   Scheduled workflows run on the latest commit on the default or base branch.
-    #   (from https://help.github.com/en/actions/reference/events-that-trigger-workflows#scheduled-events-schedule)
+    # Weekly run on the default branch.
     - cron: "0 8 * * 1"
 
+defaults:
+  run:
+    # The package (pyproject with [tool.pytest.ini_options], testpaths, markers) lives here.
+    working-directory: bo_methods_lib
+
 jobs:
-  test:
-    name: Test on ${{ matrix.os }}, Python ${{ matrix.python-version }}
-    runs-on: ${{ matrix.os }}
+  # Fast, dependency-light tests: the core package imports without the GP backend
+  # (gpflow/TensorFlow load lazily), so these run on a plain pip install across Python
+  # versions and give quick signal.
+  fast:
+    name: Fast tests (core only), Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        # os: [macOS-latest, ubuntu-latest]
-        os: [ubuntu-latest]
-        python-version: [3.9, "3.10", 3.11]
-
+        python-version: ["3.9", "3.10", "3.11"]
     steps:
-      - uses: actions/checkout@v3
-
-      - name: Additional info about the build
-        shell: bash
-        run: |
-          uname -a
-          df -h
-          ulimit -a
-
-      - uses: mamba-org/setup-micromamba@v1
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          environment-file: bo_methods_lib/devtools/conda-envs/test_env.yml
-          create-args: >-
-            python=${{ matrix.python-version }}
+          python-version: ${{ matrix.python-version }}
+      - name: Install package (core + dev)
+        run: python -m pip install -e ".[dev]"
+      - name: Run fast tests
+        run: pytest -m "not slow" -v --color=yes
 
-      - name: Install Tasmanian 
-        shell: bash -l {0}
-        run: |
-          python3 -m pip install Tasmanian --user 
-
-      - name: Add user bin directory to PATH
-        shell: bash -l {0}
-        run: echo "$(python -m site --user-base)/lib" >> $GITHUB_PATH
-    
-      - name: Install package
-        run: |
-          python3 -m pip install ./bo_methods_lib/ --no-deps
-
-      - name: Run tests
-        shell: bash -l {0}
-        run: |
-          pytest -v --cov=bo_methods_lib --cov-report=xml --color=yes bo_methods_lib/tests/
+  # Full suite including the slow end-to-end GP tests. Pinned to the validated
+  # gpflow 2.9.1 / TensorFlow 2.15 stack (Python 3.10). The slow tests use methods
+  # 1/3/7 on CS1 only, so neither Tasmanian (sparse grid) nor Pyomo (Müller) is needed.
+  gpflow:
+    name: Full suite (gpflow backend), Python 3.10
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Install package (gpflow + dev)
+        run: python -m pip install -e ".[gpflow,dev]"
+      - name: Run full test suite
+        run: pytest -v --color=yes --cov=bo_methods_lib --cov-report=xml
