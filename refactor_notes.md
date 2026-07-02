@@ -515,6 +515,13 @@ migration (7b) → emulator class renames `ObjectiveGP`/`EmulatorGP` (8) → Dat
    covar)` dataclass. (b) Migrate the 4 well-covered simulator/emulator construction sites first
    (golden+net cover them), gating each. (c) Leave the driver/analysis candidate-set sites and the
    predict→`GPPrediction` (end-mutation) change for SUPERVISED work — those touch uncovered paper code.
+   **GOTCHA (found while drafting):** the synthetic `exp_data` (simulator.py) carries
+   `theta_true_repeated` as `theta_vals` because `evaluate_model` reads `data.theta_vals` to GENERATE
+   y — so it is NOT cleanly `ExperimentalData(x, y)` (only the real-calibration `exp_data` with
+   `theta=None` is). Roles are conflated at the source, so per-site typing needs care. **Status:
+   analyzed + planned but deliberately NOT executed autonomously — the entanglement (theta-for-
+   generation, mutate-predictions candidate sets, paper code) makes a big-bang risky and the payoff is
+   internal-only. Recommend supervised, incremental, golden+net-gated execution.**
 3. ✅ **DONE (module split, commits `2eb9958`/`1305c83`/rename commit)** — the 6800-line
    `GPBO_Classes_New.py` is split into `enums/exploration/config/data/methods/simulator/acquisition/
    emulators/results/driver.py` (facade-based: `GPBO_Classes_New.py` is now 67 lines of
