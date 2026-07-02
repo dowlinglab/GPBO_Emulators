@@ -501,7 +501,20 @@ migration (7b) → emulator class renames `ObjectiveGP`/`EmulatorGP` (8) → Dat
 
 **Remaining:**
 1. ✅ **DONE (inc 12)** `ExpectedImprovement` strategy-at-construction (drop `type_1`/`type_2`).
-2. `Data` typed split (riskiest — do behind a `Data` alias shim; design Q3).
+2. `Data` typed split (riskiest; design Q3). **Scope analysis (done):** `Data` is constructed 18× and
+   its attributes accessed 400+× across simulator/emulators/driver/analysis. Site roles: experimental
+   (2: `simulator.generate_experimental_data`/`set_experimental_data`), simulation (1), objective/SSE
+   (1: `to_sse_data`), train/test splits (4, in `emulators`), and ~10 candidate/query sets
+   (driver + analysis) that get GP predictions **mutated onto them and read back**. The full Q3 form
+   (distinct types + a `GPPrediction` result that ends the mutate-into-Data pattern) rewires the
+   prediction flow everywhere incl. uncovered paper methods — do NOT big-bang it.
+   **Planned incremental approach (low-risk):** (a) add thin typed subclasses of `Data` with clean
+   keyword constructors — `ExperimentalData(x, y, ...)`, `SimulationData(theta, x, y, ...)`,
+   `ObjectiveData(theta, sse, sse_var, ...)`, `CandidateSet(theta, x, ...)` — so `isinstance(_, Data)`
+   and all inherited attribute access keep working (zero behavior change); + a `GPPrediction(mean, var,
+   covar)` dataclass. (b) Migrate the 4 well-covered simulator/emulator construction sites first
+   (golden+net cover them), gating each. (c) Leave the driver/analysis candidate-set sites and the
+   predict→`GPPrediction` (end-mutation) change for SUPERVISED work — those touch uncovered paper code.
 3. ✅ **DONE (module split, commits `2eb9958`/`1305c83`/rename commit)** — the 6800-line
    `GPBO_Classes_New.py` is split into `enums/exploration/config/data/methods/simulator/acquisition/
    emulators/results/driver.py` (facade-based: `GPBO_Classes_New.py` is now 67 lines of
