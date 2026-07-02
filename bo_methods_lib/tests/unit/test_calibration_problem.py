@@ -81,3 +81,22 @@ def test_make_case_study_simulator_builds_simulator():
     exp = sim.generate_experimental_data(5, GenMethod(2), None, 0.01)
     # 5 experimental x points requested.
     assert exp.n_x == 5
+
+
+def test_real_calibration_simulator_has_no_ground_truth():
+    # Real-calibration problem -> Simulator with theta_ref None and theta_true None.
+    x = np.linspace(-2, 2, 6)
+    y = _cubic(np.array([1.0, -1.0]), x)
+    p = CalibrationProblem(
+        model=_cubic, param_names=["a", "b"], param_bounds=[(-2, 2), (-2, 2)],
+        x_bounds=[(-2, 2)], experimental_data=(x, y),
+    )
+    sim = make_case_study_simulator(p, 0, None, 1)
+    assert sim.theta_ref is None
+    assert sim.theta_true is None
+    # set_experimental_data builds exp data from the user's (x, y): no true theta.
+    exp = sim.set_experimental_data(*p.experimental_data)
+    assert exp.n_x == 6
+    assert exp.theta_vals is None
+    assert np.allclose(np.asarray(exp.y_vals).ravel(), y)
+    assert sim.noise_std is not None          # a noise scale is filled in

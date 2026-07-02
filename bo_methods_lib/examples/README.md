@@ -45,6 +45,7 @@ in ~1–2 minutes — these demonstrate the API, they are not the paper's full s
 | `run_water_glycerol_vle.py` | 16 | Water-Glycerol VLE | fixed experimental x-grid |
 | `run_acn_water_vle.py` | 17 | ACN-Water VLE | fixed experimental x-grid |
 | `run_user_defined_problem.py` | — | — | **Bring your own model** via `CalibrationProblem` (synthetic mode) |
+| `run_real_calibration.py` | — | — | **Real calibration**: fit a model to measured `(x, y)`, no ground truth |
 | `analyze_and_plot.py` | 1 | — | run → save → analyze via `JobContext` → plot (no signac) |
 
 ## Methods

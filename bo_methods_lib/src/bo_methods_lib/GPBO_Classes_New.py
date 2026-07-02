@@ -408,10 +408,15 @@ class Simulator:
             isinstance(noise_std, (float, int)) or noise_std is None
         ), "noise_std must be int, float, or None"
         assert isinstance(set_seed, int) or set_seed is None, "Seed must be int or None"
+        # theta_ref is the reference/true parameter vector; it is None for real calibration
+        # (no ground truth). When None, every parameter must be calibrated (indices cover all
+        # of theta_names), since evaluate_model then uses the sampled theta as the full vector.
+        assert theta_ref is None or isinstance(
+            theta_ref, (list, np.ndarray)
+        ), "theta_ref must be a list, np.ndarray, or None"
         # Check for list or ndarray
         list_vars = [
             indices_to_consider,
-            theta_ref,
             theta_names,
             bounds_theta_l,
             bounds_x_l,
@@ -420,19 +425,24 @@ class Simulator:
         ]
         assert (
             all(isinstance(var, (list, np.ndarray)) for var in list_vars) == True
-        ), "indices_to_consider, theta_ref, theta_names, bounds_theta_l, bounds_x_l, bounds_theta_u, and bounds_x_u must be list or np.ndarray"
+        ), "indices_to_consider, theta_names, bounds_theta_l, bounds_x_l, bounds_theta_u, and bounds_x_u must be list or np.ndarray"
         # Check for list lengths > 0
         assert (
             all(len(var) > 0 for var in list_vars) == True
-        ), "indices_to_consider, theta_ref, theta_names, bounds_theta_l, bounds_x_l, bounds_theta_u, and bounds_x_u must have length > 0"
+        ), "indices_to_consider, theta_names, bounds_theta_l, bounds_x_l, bounds_theta_u, and bounds_x_u must have length > 0"
         # Check that bound_x and bounds_theta have same lengths
         assert len(bounds_theta_l) == len(bounds_theta_u) and len(bounds_x_l) == len(
             bounds_x_u
         ), "bounds lists for x and theta must be same length"
-        # Check indeces to consider in theta_ref
-        assert (
-            all(0 <= idx <= len(theta_ref) - 1 for idx in indices_to_consider) == True
-        ), "indeces to consider must be in range of theta_ref"
+        # Check indeces to consider in theta_ref (synthetic) or that all params are calibrated (real)
+        if theta_ref is not None:
+            assert (
+                all(0 <= idx <= len(theta_ref) - 1 for idx in indices_to_consider) == True
+            ), "indeces to consider must be in range of theta_ref"
+        else:
+            assert list(indices_to_consider) == list(
+                range(len(theta_names))
+            ), "when theta_ref is None (real calibration) every parameter must be calibrated"
         assert (
             isinstance(calc_y_fxn_args, dict) or calc_y_fxn_args is None
         ), "calc_y_fxn_args must be dict or None"
@@ -494,8 +504,11 @@ class Simulator:
             The names of the true parameter of the model
         """
         # Define theta_true and theta_true_names from theta_ref, theta_names, and indeces to consider
-        true_params = self.theta_ref[self.indices_to_consider]
         true_param_names = [self.theta_names[idx] for idx in self.indices_to_consider]
+        # No ground truth for real calibration (theta_ref is None).
+        true_params = (
+            None if self.theta_ref is None else self.theta_ref[self.indices_to_consider]
+        )
 
         return true_params, true_param_names
 
@@ -657,9 +670,14 @@ class Simulator:
         # Loop over all theta values
         for i in range(len_points):
             # Create model coefficient from true space substituting in the values of param_space at the correct indeces
-            model_coefficients = self.theta_ref.copy()
-            # Replace coefficients a specified indeces with their theta_val counterparts
-            model_coefficients[self.indices_to_consider] = data.theta_vals[i]
+            if self.theta_ref is None:
+                # Real calibration: no reference vector; the sampled theta IS the full
+                # parameter vector (all parameters are calibrated).
+                model_coefficients = np.array(data.theta_vals[i], dtype=float)
+            else:
+                model_coefficients = self.theta_ref.copy()
+                # Replace coefficients a specified indeces with their theta_val counterparts
+                model_coefficients[self.indices_to_consider] = data.theta_vals[i]
             # Create y data coefficients
             y_data.append(
                 self.calc_y_fxn(
@@ -768,6 +786,51 @@ class Simulator:
         #Set simulator noise after exp_data is generated if self.noise_std is None
         if self.noise_std == None:
             self.noise_std = self.temp_noise
+
+        return exp_data
+
+    def set_experimental_data(self, x_vals, y_vals, noise_std_pct=0.01):
+        """
+        Build an experimental-data Data object from measured (x, y) for REAL calibration.
+
+        Unlike generate_experimental_data (which synthesizes noisy y from theta_ref), this
+        uses the user's measured observations directly and requires no ground-truth
+        parameters. Use it when the Simulator was built with theta_ref=None
+        (i.e. from a CalibrationProblem with experimental_data).
+
+        Parameters
+        ----------
+        x_vals : np.ndarray
+            Experimental conditions (one row per observation).
+        y_vals : np.ndarray
+            Measured responses (one per condition); len(y_vals) == len(x_vals).
+        noise_std_pct : float, default 0.01
+            If the simulator's noise_std is unknown (None), it is set to this fraction of
+            the median |y| so downstream code has a sensible noise scale.
+
+        Returns
+        -------
+        exp_data : Data
+            Experimental x and y data (theta_vals is None -- there is no true parameter set).
+        """
+        x_arr = self.__vector_to_1D_array(np.asarray(x_vals, dtype=float))
+        y_arr = np.asarray(y_vals, dtype=float).flatten()
+        assert len(x_arr) == len(y_arr), "x_vals and y_vals must have the same length"
+
+        exp_data = Data(
+            None,            # theta_vals: no true parameters for real calibration
+            x_arr,
+            y_arr,
+            None, None, None, None, None,
+            self.bounds_theta_reg,
+            self.bounds_x,
+            None,
+        )
+
+        # Give downstream code a noise scale if none was provided (mirrors the synthetic default).
+        if self.noise_std is None:
+            median_abs = float(np.median(np.abs(y_arr)))
+            self.noise_std = median_abs * noise_std_pct if median_abs > 0 else noise_std_pct
 
         return exp_data
 

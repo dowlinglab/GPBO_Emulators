@@ -13,9 +13,8 @@ so you can check that BO recovers them. This is the mode the paper studies use.
     Real calibration (you have measured (x, y), no known truth) is expressed as
         CalibrationProblem(model=f, param_names=..., param_bounds=...,
                            experimental_data=(x, y))
-    and validates today, but running BO on it end-to-end needs pipeline support
-    that is not wired yet (the Simulator/driver currently assume a synthetic
-    ground truth). See refactor_notes.md ("real-calibration execution path").
+    and runs end-to-end via sim.set_experimental_data(x, y) -- see
+    run_real_calibration.py.
 
 Run:  python run_user_defined_problem.py
 Needs: the 'gpflow' extra (GP backend). No signac, no cluster.
