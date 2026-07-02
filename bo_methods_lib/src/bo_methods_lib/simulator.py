@@ -9,7 +9,7 @@ import warnings
 import itertools
 from scipy.stats import qmc
 from .enums import GenMethod
-from .data import Data
+from .data import Data, ExperimentalData, SimulationData, ObjectiveData
 from .methods import GPBOMethod
 
 
@@ -444,18 +444,14 @@ class Simulator:
         theta_true = self.theta_true.reshape(1, -1)
         theta_true_repeated = np.vstack([theta_true] * len(x_vals))
         # Create exp_data class and add values
-        exp_data = Data(
-            theta_true_repeated,
+        # (synthetic: theta_vals carries the repeated true params so evaluate_model
+        # can generate y_vals below).
+        exp_data = ExperimentalData(
             x_vals,
             None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            self.bounds_theta_reg,
-            self.bounds_x,
-            None,
+            theta_vals=theta_true_repeated,
+            bounds_theta=self.bounds_theta_reg,
+            bounds_x=self.bounds_x,
         )
         # Generate y data for exp_data calss instance
         #We will always use the set_rng for data generation
@@ -495,14 +491,12 @@ class Simulator:
         y_arr = np.asarray(y_vals, dtype=float).flatten()
         assert len(x_arr) == len(y_arr), "x_vals and y_vals must have the same length"
 
-        exp_data = Data(
-            None,            # theta_vals: no true parameters for real calibration
+        exp_data = ExperimentalData(
             x_arr,
             y_arr,
-            None, None, None, None, None,
-            self.bounds_theta_reg,
-            self.bounds_x,
-            None,
+            theta_vals=None,   # no true parameters for real calibration
+            bounds_theta=self.bounds_theta_reg,
+            bounds_x=self.bounds_x,
         )
 
         # Give downstream code a noise scale if none was provided (mirrors the synthetic default).
@@ -623,19 +617,14 @@ class Simulator:
         if repeat_x * repeat_theta > 5000:
             warnings.warn("More than 5000 points will be generated!")
 
-        # Generate all rows of simulation data
-        sim_data = Data(
+        # Generate all rows of simulation data (empty shell; theta/x/y filled in below)
+        sim_data = SimulationData(
             None,
             None,
             None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            self.bounds_theta_reg,
-            self.bounds_x,
-            sep_fact,
+            bounds_theta=self.bounds_theta_reg,
+            bounds_x=self.bounds_x,
+            sep_fact=sep_fact,
         )
 
         # Generate simulation data theta_vals and create instance of data class
@@ -756,18 +745,15 @@ class Simulator:
             [sim_data.theta_vals[index] for index in sorted(unique_indexes)]
         )
         # Add the unique theta_vals and exp_data x values to the new data class instance
-        sim_sse_data = Data(
+        sim_sse_data = ObjectiveData(
             unique_theta_vals,
-            exp_data.x_vals,
-            None,
-            None,
-            None,
-            sim_data.sse,
-            sim_data.sse_var,
-            sim_data.acq,
-            self.bounds_theta,
-            self.bounds_x,
-            sep_fact,
+            x_vals=exp_data.x_vals,
+            sse=sim_data.sse,
+            sse_var=sim_data.sse_var,
+            acq=sim_data.acq,
+            bounds_theta=self.bounds_theta,
+            bounds_x=self.bounds_x,
+            sep_fact=sep_fact,
         )
 
         if y_to_sse == False and sim_data.y_vals is not None:

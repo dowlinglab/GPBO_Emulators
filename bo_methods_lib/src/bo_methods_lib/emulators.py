@@ -8,7 +8,7 @@ import copy
 from enum import Enum
 from sklearn.preprocessing import StandardScaler, PowerTransformer, RobustScaler
 from .enums import Kernel
-from .data import Data
+from .data import Data, SimulationData
 from .methods import GPBOMethod
 from .exploration import ExplorationBias
 from .acquisition import ExpectedImprovement
@@ -923,18 +923,13 @@ class ObjectiveGP(GPEmulator):
             self.gp_sim_data.x_vals
         )  # x_vals for Type 1 is the same as exp_data. No need to index x
         y_train = self.gp_sim_data.y_vals[train_idx]
-        train_data = Data(
+        train_data = SimulationData(
             theta_train,
             x_train,
             y_train,
-            None,
-            None,
-            None,
-            None,
-            None,
-            self.gp_sim_data.bounds_theta,
-            self.gp_sim_data.bounds_x,
-            sep_fact,
+            bounds_theta=self.gp_sim_data.bounds_theta,
+            bounds_x=self.gp_sim_data.bounds_x,
+            sep_fact=sep_fact,
         )
         self.train_data = train_data
 
@@ -944,18 +939,13 @@ class ObjectiveGP(GPEmulator):
             self.gp_sim_data.x_vals
         )  # x_vals for Type 1 is the same as exp_data. No need to index x
         y_test = self.gp_sim_data.y_vals[test_idx]
-        test_data = Data(
+        test_data = SimulationData(
             theta_test,
             x_test,
             y_test,
-            None,
-            None,
-            None,
-            None,
-            None,
-            self.gp_sim_data.bounds_theta,
-            self.gp_sim_data.bounds_x,
-            sep_fact,
+            bounds_theta=self.gp_sim_data.bounds_theta,
+            bounds_x=self.gp_sim_data.bounds_x,
+            sep_fact=sep_fact,
         )
         self.test_data = test_data
 
@@ -1453,18 +1443,13 @@ class EmulatorGP(GPEmulator):
         theta_train = self.gp_sim_data.theta_vals[train_rows_idx]
         x_train = self.gp_sim_data.x_vals[train_rows_idx]
         y_train = self.gp_sim_data.y_vals[train_rows_idx]
-        train_data = Data(
+        train_data = SimulationData(
             theta_train,
             x_train,
             y_train,
-            None,
-            None,
-            None,
-            None,
-            None,
-            self.gp_sim_data.bounds_theta,
-            self.gp_sim_data.bounds_x,
-            sep_fact,
+            bounds_theta=self.gp_sim_data.bounds_theta,
+            bounds_x=self.gp_sim_data.bounds_x,
+            sep_fact=sep_fact,
         )
         self.train_data = train_data
 
@@ -1472,18 +1457,13 @@ class EmulatorGP(GPEmulator):
         theta_test = self.gp_sim_data.theta_vals[test_rows_idx]
         x_test = self.gp_sim_data.x_vals[test_rows_idx]
         y_test = self.gp_sim_data.y_vals[test_rows_idx]
-        test_data = Data(
+        test_data = SimulationData(
             theta_test,
             x_test,
             y_test,
-            None,
-            None,
-            None,
-            None,
-            None,
-            self.gp_sim_data.bounds_theta,
-            self.gp_sim_data.bounds_x,
-            sep_fact,
+            bounds_theta=self.gp_sim_data.bounds_theta,
+            bounds_x=self.gp_sim_data.bounds_x,
+            sep_fact=sep_fact,
         )
         self.test_data = test_data
 

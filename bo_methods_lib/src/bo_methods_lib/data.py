@@ -302,12 +302,86 @@ class Data:
 
         # Create an index for each theta
         all_idx = np.arange(0, len_theta)
-        
+
         # Shuffle all_idx data in such a way that theta values will be randomized
         rng.shuffle(all_idx)
-        
+
         # Set train test indeces
         train_idx = all_idx[:len_train_idc]
         test_idx = all_idx[len_train_idc:]
 
         return train_idx, test_idx
+
+
+# ---------------------------------------------------------------------------
+# Typed views of Data (refactor: design Q3, "Data split", step A).
+#
+# `Data` is a single overloaded container that plays ~8 roles. These thin
+# subclasses give each role a small, self-documenting keyword constructor while
+# remaining a `Data` in every respect: they delegate to `Data.__init__` with the
+# same values, so `isinstance(x, Data)`, all inherited attributes/methods, and the
+# stored arrays are byte-for-byte identical to the old positional calls. This is a
+# pure readability change with no behavior change (golden-gated).
+#
+# The predictions (`gp_mean`/`gp_var`/`sse`/...) are still mutated onto these
+# objects after construction, exactly as before; ending that pattern via a
+# separate `GPPrediction` result is a later, separately-gated step (design Q3, C).
+# ---------------------------------------------------------------------------
+
+
+class ExperimentalData(Data):
+    """Experimental observations: state points ``x_vals`` and responses ``y_vals``.
+
+    For the synthetic case studies ``theta_vals`` carries the (repeated) true
+    parameters, because the simulator reads it to *generate* ``y_vals``; for real
+    calibration ``theta_vals`` is None (there is no ground-truth parameter set).
+    Experimental data has no train/test split, so ``sep_fact`` is always None.
+    """
+
+    def __init__(self, x_vals, y_vals, *, theta_vals=None,
+                 bounds_theta=None, bounds_x=None):
+        super().__init__(
+            theta_vals, x_vals, y_vals, None, None, None, None, None,
+            bounds_theta, bounds_x, None,
+        )
+
+
+class SimulationData(Data):
+    """Simulator evaluations ``(theta_vals, x_vals) -> y_vals`` used to train the
+    GP emulator. Train/test splits are subsets of the same type.
+    """
+
+    def __init__(self, theta_vals, x_vals, y_vals, *, sse=None, sse_var=None,
+                 acq=None, bounds_theta=None, bounds_x=None, sep_fact=None):
+        super().__init__(
+            theta_vals, x_vals, y_vals, None, None, sse, sse_var, acq,
+            bounds_theta, bounds_x, sep_fact,
+        )
+
+
+class ObjectiveData(Data):
+    """Objective (SSE) data per parameter set: ``theta_vals -> sse`` (+ ``sse_var``).
+
+    Carries the experimental ``x_vals`` for reference but no per-point ``y_vals``.
+    """
+
+    def __init__(self, theta_vals, *, x_vals=None, sse=None, sse_var=None,
+                 acq=None, bounds_theta=None, bounds_x=None, sep_fact=None):
+        super().__init__(
+            theta_vals, x_vals, None, None, None, sse, sse_var, acq,
+            bounds_theta, bounds_x, sep_fact,
+        )
+
+
+class CandidateSet(Data):
+    """A set of candidate/query points ``(theta_vals, x_vals)`` the GP is evaluated
+    on during the BO loop (predictions are attached afterward). ``theta_vals`` may
+    start as None and be filled in before prediction.
+    """
+
+    def __init__(self, theta_vals, x_vals, *, bounds_theta=None, bounds_x=None,
+                 sep_fact=None):
+        super().__init__(
+            theta_vals, x_vals, None, None, None, None, None, None,
+            bounds_theta, bounds_x, sep_fact,
+        )

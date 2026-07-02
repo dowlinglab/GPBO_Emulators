@@ -50,6 +50,10 @@ from .methods import (
 )
 from .data import (
     Data,
+    ExperimentalData,
+    SimulationData,
+    ObjectiveData,
+    CandidateSet,
 )
 from .config import (
     BOConfig,

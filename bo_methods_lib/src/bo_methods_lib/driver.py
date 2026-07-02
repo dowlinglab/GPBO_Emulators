@@ -18,7 +18,7 @@ from .enums import MethodName, Kernel, GenMethod
 from .methods import GPBOMethod
 from .config import BOConfig
 from .simulator import Simulator
-from .data import Data
+from .data import Data, CandidateSet
 from .exploration import ExplorationBias
 from .emulators import GPEmulator, ObjectiveGP, EmulatorGP, build_gp_emulator
 from .results import BOResults
@@ -273,18 +273,12 @@ class GPBODriver:
         rep_x_vals = np.vstack([self.exp_data.x_vals] * num_mc_theta)
 
         # Create instance of Data Class
-        sp_data = Data(
+        sp_data = CandidateSet(
             rep_theta_vals,
             rep_x_vals,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            self.simulator.bounds_theta_reg,
-            self.simulator.bounds_x,
-            self.cs_params.sep_fact,
+            bounds_theta=self.simulator.bounds_theta_reg,
+            bounds_x=self.simulator.bounds_x,
+            sep_fact=self.cs_params.sep_fact,
         )
 
         # Evaluate GP mean and Var (This is the slowest step)
@@ -454,18 +448,12 @@ class GPBODriver:
 
         # If not, continue the algorithm normally
         else:
-            candidate = Data(
+            candidate = CandidateSet(
                 None,
                 self.exp_data.x_vals,
-                None,
-                None,
-                None,
-                None,
-                None,
-                None,
-                self.simulator.bounds_theta_reg,
-                self.simulator.bounds_x,
-                self.cs_params.sep_fact,
+                bounds_theta=self.simulator.bounds_theta_reg,
+                bounds_x=self.simulator.bounds_x,
+                sep_fact=self.cs_params.sep_fact,
             )
 
             # Create feature data for candidate point
@@ -686,32 +674,20 @@ class GPBODriver:
             if self.method.is_emulator == True:
                 # Repeat the theta vals for Type 2 methods to ensure that theta and x values are in the correct form for evaluation with gp_emulator.eval_gp_mean_heat_map()
                 theta_vals = np.repeat(theta_set_copy, repeat_theta, axis=0)
-                data_set = Data(
+                data_set = CandidateSet(
                     theta_vals,
                     x_vals,
-                    None,
-                    None,
-                    None,
-                    None,
-                    None,
-                    None,
-                    self.simulator.bounds_theta_reg,
-                    self.simulator.bounds_x,
-                    self.cs_params.sep_fact,
+                    bounds_theta=self.simulator.bounds_theta_reg,
+                    bounds_x=self.simulator.bounds_x,
+                    sep_fact=self.cs_params.sep_fact,
                 )
             else:
-                data_set = Data(
+                data_set = CandidateSet(
                     theta_set_copy,
                     norm_x_vals,
-                    None,
-                    None,
-                    None,
-                    None,
-                    None,
-                    None,
-                    self.simulator.bounds_theta_reg,
-                    self.simulator.bounds_x,
-                    self.cs_params.sep_fact,
+                    bounds_theta=self.simulator.bounds_theta_reg,
+                    bounds_x=self.simulator.bounds_x,
+                    sep_fact=self.cs_params.sep_fact,
                 )
 
             # Append data set to dictionary with name
@@ -768,18 +744,12 @@ class GPBODriver:
             theta_array.reshape(1, -1), self.exp_data.n_x, axis=0
         )
         # Add instance of Data class to theta_best
-        theta_arr_data = Data(
+        theta_arr_data = CandidateSet(
             theta_arr_repeated,
             self.exp_data.x_vals,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            self.simulator.bounds_theta_reg,
-            self.simulator.bounds_x,
-            self.cs_params.sep_fact,
+            bounds_theta=self.simulator.bounds_theta_reg,
+            bounds_x=self.simulator.bounds_x,
+            sep_fact=self.cs_params.sep_fact,
         )
         if get_y:
             if w_noise:
