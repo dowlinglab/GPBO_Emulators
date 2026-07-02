@@ -117,10 +117,21 @@
           "bo_run_tot",
           "bo_runs_in_job",
           "cs_name_val",
+          "ei_tol",
+          "ep0",
           "ep_enum_val",
+          "gen_heat_map_data",
           "gen_meth_theta",
           "kernel_enum_val",
+          "lenscl",
           "meth_name_val",
+          "normalize",
+          "obj_tol",
+          "outputscl",
+          "reoptimize_obj",
+          "retrain_GP",
+          "seed",
+          "sep_fact",
           "w_noise"
         ]
       }
@@ -169,10 +180,201 @@
           "bo_run_tot",
           "bo_runs_in_job",
           "cs_name_val",
+          "ei_tol",
+          "ep0",
           "ep_enum_val",
+          "gen_heat_map_data",
           "gen_meth_theta",
           "kernel_enum_val",
+          "lenscl",
           "meth_name_val",
+          "normalize",
+          "obj_tol",
+          "outputscl",
+          "reoptimize_obj",
+          "retrain_GP",
+          "seed",
+          "sep_fact",
+          "w_noise"
+        ]
+      }
+    ]
+  },
+  "gp_parity_data": {
+    "ok": true,
+    "fp": {
+      "kind": "Data",
+      "fields": {
+        "theta_vals": 1.860081,
+        "x_vals": 0.0,
+        "y_vals": 3.382366,
+        "gp_mean": -1e-06,
+        "gp_var": 1879.01211,
+        "gp_covar": 1879.013186,
+        "sse": null,
+        "sse_var": null,
+        "sse_covar": null,
+        "acq": null
+      }
+    }
+  },
+  "gp_heat_map_data": {
+    "ok": true,
+    "fp": [
+      {
+        "kind": "list",
+        "len": 4,
+        "fp": [
+          {
+            "kind": "ndarray",
+            "shape": [
+              20,
+              20
+            ],
+            "nansum": 43448.950304
+          },
+          {
+            "kind": "ndarray",
+            "shape": [
+              20,
+              20
+            ],
+            "nansum": 96749.762268
+          },
+          {
+            "kind": "ndarray",
+            "shape": [
+              20,
+              20
+            ],
+            "nansum": 20192616.31656
+          }
+        ]
+      },
+      {
+        "kind": "ndarray",
+        "shape": [
+          2,
+          20,
+          20
+        ],
+        "nansum": -0.0
+      },
+      {
+        "kind": "dict",
+        "keys": [
+          "idcs",
+          "min_sse",
+          "names",
+          "opt_acq",
+          "train",
+          "true"
+        ]
+      },
+      {
+        "kind": "dict",
+        "keys": [
+          "bo_iter_tot",
+          "bo_run_num",
+          "bo_run_tot",
+          "bo_runs_in_job",
+          "cs_name_val",
+          "ei_tol",
+          "ep0",
+          "ep_enum_val",
+          "gen_heat_map_data",
+          "gen_meth_theta",
+          "kernel_enum_val",
+          "lenscl",
+          "meth_name_val",
+          "normalize",
+          "obj_tol",
+          "outputscl",
+          "reoptimize_obj",
+          "retrain_GP",
+          "seed",
+          "sep_fact",
+          "w_noise"
+        ]
+      }
+    ]
+  },
+  "gp_heat_map_data_ei": {
+    "ok": true,
+    "fp": [
+      {
+        "kind": "list",
+        "len": 4,
+        "fp": [
+          {
+            "kind": "ndarray",
+            "shape": [
+              20,
+              20
+            ],
+            "nansum": 43448.950304
+          },
+          {
+            "kind": "ndarray",
+            "shape": [
+              20,
+              20
+            ],
+            "nansum": 96749.762268
+          },
+          {
+            "kind": "ndarray",
+            "shape": [
+              20,
+              20
+            ],
+            "nansum": 20192616.31656
+          }
+        ]
+      },
+      {
+        "kind": "ndarray",
+        "shape": [
+          2,
+          20,
+          20
+        ],
+        "nansum": -0.0
+      },
+      {
+        "kind": "dict",
+        "keys": [
+          "idcs",
+          "min_sse",
+          "names",
+          "opt_acq",
+          "train",
+          "true"
+        ]
+      },
+      {
+        "kind": "dict",
+        "keys": [
+          "bo_iter_tot",
+          "bo_run_num",
+          "bo_run_tot",
+          "bo_runs_in_job",
+          "cs_name_val",
+          "ei_tol",
+          "ep0",
+          "ep_enum_val",
+          "gen_heat_map_data",
+          "gen_meth_theta",
+          "kernel_enum_val",
+          "lenscl",
+          "meth_name_val",
+          "normalize",
+          "obj_tol",
+          "outputscl",
+          "reoptimize_obj",
+          "retrain_GP",
+          "seed",
+          "sep_fact",
           "w_noise"
         ]
       }

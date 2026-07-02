@@ -1666,8 +1666,10 @@ class General_Analysis:
             )
             driver.reset_rng()
 
-            # Get best error metrics
-            be_data, best_error_metrics = driver._GPBO_Driver__get_best_error()
+            # Get best error metrics (name-mangled private; class is GPBODriver so the
+            # mangled attribute is _GPBODriver__get_best_error -- the old _GPBO_Driver__
+            # spelling was stale after the class rename and raised AttributeError here).
+            be_data, best_error_metrics = driver._GPBODriver__get_best_error()
 
         # Create heat map data if it doesn't exists
         if self.save_csv or data_not_found:

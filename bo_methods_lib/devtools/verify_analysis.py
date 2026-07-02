@@ -55,6 +55,20 @@ def _fingerprint(obj):
         return {"kind": "scalar", "val": round(float(obj), 6)}
     if isinstance(obj, dict):
         return {"kind": "dict", "keys": sorted(map(str, obj.keys()))}
+    # Data (and its typed subclasses): fingerprint the attached prediction arrays so a
+    # regression in predict/predict_sse (or the later GPPrediction rewrite that ends the
+    # mutate-onto-Data pattern) is caught numerically. nansum per field is name/type-independent.
+    if obj.__class__.__name__ in ("Data", "ExperimentalData", "SimulationData",
+                                  "ObjectiveData", "CandidateSet"):
+        def _ns(a):
+            if a is None:
+                return None
+            arr = np.asarray(a)
+            return round(float(np.nansum(arr.astype(float))), 6) if arr.dtype != object else None
+        return {"kind": "Data",
+                "fields": {f: _ns(getattr(obj, f, None)) for f in
+                           ("theta_vals", "x_vals", "y_vals", "gp_mean", "gp_var",
+                            "gp_covar", "sse", "sse_var", "sse_covar", "acq")}}
     return {"kind": type(obj).__name__}
 
 
@@ -88,7 +102,14 @@ def build_fixture():
     # size their (runs x iters x dim) arrays. w_noise is read by the objective-analysis path.
     sp = {"cs_name_val": 1, "meth_name_val": 7, "ep_enum_val": 1, "bo_run_num": 1,
           "bo_run_tot": 1, "kernel_enum_val": 1, "gen_meth_theta": 1,
-          "bo_runs_in_job": 1, "bo_iter_tot": 3, "w_noise": False}
+          "bo_runs_in_job": 1, "bo_iter_tot": 3, "w_noise": False,
+          # Full set of keys read by __rebuild_cs (gp_heat_map_data). These mirror the fixture's
+          # BOConfig exactly, so the rebuilt config reproduces the saved run. (Adding them makes the
+          # statepoint match the fixture; it also shifts the parameter_/hyperparameter_trajectories
+          # fingerprints, which previously ran against a statepoint missing these keys.)
+          "ep0": 1, "sep_fact": 1.0, "normalize": True, "lenscl": None, "outputscl": None,
+          "retrain_GP": 3, "reoptimize_obj": 3, "gen_heat_map_data": False,
+          "seed": 1, "obj_tol": 1e-7, "ei_tol": 1e-7}
     with open(os.path.join(ws, "signac_statepoint.json"), "w") as f:
         json.dump(sp, f)
     return ws
@@ -111,6 +132,16 @@ def run_analysis(ws):
         "hyperparameter_trajectories": lambda: ga.hyperparameter_trajectories(jc),
         "objective_trajectories": lambda: ga.objective_trajectories(jc, ["min_sse", "sse", "acq"]),
         "parameter_trajectories": lambda: ga.parameter_trajectories(jc, "min_sse"),
+        # gp_parity_data re-runs the emulator's predict() on the held-out test split and reads the
+        # predictions back off the Data object -- this is the analysis-layer consumer of the
+        # mutate-predictions-onto-Data pattern, so it guards the GPPrediction rewrite (design Q3, C).
+        "gp_parity_data": lambda: ga.gp_parity_data(jc, 1, 1),
+        # gp_heat_map_data reconstructs the config and evaluates predict_sse on a heat-map grid,
+        # reading the results back off Data; with get_ei it also runs expected_improvement. These
+        # are the other analysis-layer consumers of the mutate-onto-Data pattern, so they guard the
+        # GPPrediction rewrite (design Q3, C). Deterministic: they use the SAVED trained GP.
+        "gp_heat_map_data": lambda: ga.gp_heat_map_data(jc, 1, 1, 0),
+        "gp_heat_map_data_ei": lambda: ga.gp_heat_map_data(jc, 1, 1, 0, get_ei=True),
     }
     for name, fn in checks.items():
         try:
