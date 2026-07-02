@@ -559,7 +559,12 @@ migration (7b) → emulator class renames `ObjectiveGP`/`EmulatorGP` (8) → Dat
    overconfident detected) + slow end-to-end (well-trained CS1 GP → R²>0.9 for both GP types; a
    under-trained GP correctly shows R²≈0). NOTE: on near-perfect synthetic fits the GPs read as
    UNDERCONFIDENT (std_z≪1) — a real, useful signal. `build_gp_emulator` factory underpins it.
-   Possible future adds: kernel condition number, CRPS, exact k-fold (currently repeated hold-out).
+   **Refined (commit added CRPS + sharpness):** metrics now also include Gaussian **CRPS** and
+   **sharpness** (mean predictive std); closed-form CRPS unit-tested (0.2337 for centered σ=1).
+   **Deferred to the post-gate dive (both need edits to gated code the running 77-config gate uses):**
+   (i) **kernel condition number** — needs a small `GPBackend` method returning cond(K+σ²I) [gp_backend];
+   (ii) **exact k-fold CV** — needs `emulators.split_train_test` to accept explicit fold indices
+   (current CV is repeated random hold-out / Monte-Carlo CV, a legitimate best-practice).
 6. ✅ **DONE (inc 13, commit `524f981`)** — real-calibration execution path wired.
    `CalibrationProblem(experimental_data=(x,y), true_params=None)` now runs end-to-end: `Simulator`
    accepts `theta_ref=None` (requires all params calibrated); `evaluate_model` uses the sampled theta

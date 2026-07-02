@@ -33,6 +33,18 @@ def test_calibration_metrics_on_well_calibrated_samples():
     assert diag.coverage[0.95] == pytest.approx(0.95, abs=0.03)
     assert diag.coverage[0.50] == pytest.approx(0.50, abs=0.04)
     assert diag.miscalibration_area < 0.03
+    assert diag.sharpness == pytest.approx(float(np.mean(sigma)), rel=1e-6)
+    assert np.isfinite(diag.crps) and diag.crps > 0
+
+
+def test_crps_closed_form():
+    # For a perfectly-centered Gaussian (y = mu) with sigma = 1, the Gaussian CRPS is
+    # 2*phi(0) - 1/sqrt(pi) = 1/sqrt(pi) * (sqrt(2/pi) ... ) ~= 0.23370.
+    actual = np.zeros(200)
+    diag = _diagnostics_from_arrays(actual, actual.copy(), np.ones_like(actual),
+                                    n_train=200, label="crps", hyper=[])
+    assert diag.crps == pytest.approx(0.233696, abs=1e-4)
+    assert diag.sharpness == pytest.approx(1.0)
 
 
 def test_overconfident_detected():

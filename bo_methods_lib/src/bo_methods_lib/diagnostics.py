@@ -64,6 +64,8 @@ class GPDiagnostics:
     reduced_chi2: float    # mean(z^2), ~1 if the predictive variance is right on average
     coverage: dict         # {nominal level -> empirical coverage}, e.g. {0.95: 0.93}
     nlpd: float            # mean negative log predictive density (Gaussian); lower is better
+    crps: float            # mean continuous ranked probability score (Gaussian); lower is better
+    sharpness: float       # mean predictive std (tightness of the error bars; lower = sharper)
     miscalibration_area: float  # mean|empirical - nominal| over the calibration curve; 0 is perfect
     # --- raw data for plots ---
     actual: np.ndarray = field(repr=False, default=None)
@@ -88,8 +90,9 @@ class GPDiagnostics:
             f"  calibration   mean(z)={self.mean_z:+.3f} (~0)  std(z)={self.std_z:.3f} (~1)  "
             f"reduced_chi2={self.reduced_chi2:.3f} (~1)\n"
             f"                coverage[{cov}]  (target = nominal)\n"
-            f"                NLPD={self.nlpd:.4g} (lower better)  "
-            f"miscalibration_area={self.miscalibration_area:.3f} (0 best)\n"
+            f"                NLPD={self.nlpd:.4g}  CRPS={self.crps:.4g} (lower better)  "
+            f"sharpness={self.sharpness:.4g}\n"
+            f"                miscalibration_area={self.miscalibration_area:.3f} (0 best)\n"
             f"  verdict       {self._calibration_verdict()}\n"
             f"  hyperparams   {self.hyperparameters}"
         )
@@ -190,6 +193,15 @@ def _diagnostics_from_arrays(actual, predicted, pred_std, n_train, label, hyper)
         if np.any(good)
         else float("nan")
     )
+    # CRPS for a Gaussian predictive N(mu, sigma^2) (closed form; omega = z = (y-mu)/sigma).
+    w = z[good]
+    crps = (
+        float(np.mean(pred_std[good] * (w * (2 * norm.cdf(w) - 1)
+                                        + 2 * norm.pdf(w) - 1.0 / np.sqrt(np.pi))))
+        if np.any(good)
+        else float("nan")
+    )
+    sharpness = float(np.mean(pred_std[pred_std > 0])) if np.any(pred_std > 0) else float("nan")
     # miscalibration area: |empirical - nominal| averaged over a nominal grid
     grid = np.linspace(0.0, 1.0, 21)
     emp = np.array([np.mean(np.abs(zf) <= norm.ppf(0.5 + p / 2)) if (p > 0 and len(zf)) else 0.0
@@ -200,7 +212,7 @@ def _diagnostics_from_arrays(actual, predicted, pred_std, n_train, label, hyper)
         label=label, n_train=int(n_train), n_eval=len(actual),
         r2=r2, rmse=rmse, mae=mae, mape=mape,
         mean_z=mean_z, std_z=std_z, reduced_chi2=reduced_chi2, coverage=coverage,
-        nlpd=nlpd, miscalibration_area=miscal,
+        nlpd=nlpd, crps=crps, sharpness=sharpness, miscalibration_area=miscal,
         actual=actual, predicted=predicted, pred_std=pred_std,
         hyperparameters=list(hyper) if hyper is not None else [],
     )
