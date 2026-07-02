@@ -1,3 +1,6 @@
+"""ExpectedImprovement: the expected-improvement acquisition function, with the standard
+(objective-GP) and emulator-GP computation strategies selected at construction.
+"""
 import numpy as np
 import pandas as pd
 import scipy

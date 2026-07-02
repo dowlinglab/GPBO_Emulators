@@ -1,3 +1,6 @@
+"""BOResults: container for the results of a Bayesian-optimization run (trajectory
+DataFrame, per-iteration GP emulators, experimental data, termination reason).
+"""
 import pandas as pd
 from .simulator import Simulator
 from .data import Data

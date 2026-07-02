@@ -1,3 +1,6 @@
+"""Simulator: the internal engine that generates experimental / simulation data and the
+SSE objective data for a calibration problem (built from a CalibrationProblem).
+"""
 import numpy as np
 import pandas as pd
 import math

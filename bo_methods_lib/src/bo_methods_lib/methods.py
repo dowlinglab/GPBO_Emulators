@@ -1,3 +1,6 @@
+"""GPBOMethod: descriptor of a GPBO method's properties (emulator vs objective GP,
+log-scaling, sparse-grid/Monte-Carlo EI), all derived from its MethodName.
+"""
 from .enums import MethodName
 
 

@@ -22,7 +22,7 @@ Needs: the 'gpflow' extra (GP backend). No signac, no cluster.
 import numpy as np
 
 from bo_methods_lib import CalibrationProblem, make_case_study_simulator
-from bo_methods_lib.GPBO_Classes_New import (
+from bo_methods_lib import (
     MethodName, EpSchedule, Kernel, GenMethod,
     GPBOMethod, ExplorationBias, BOConfig, GPBODriver,
 )

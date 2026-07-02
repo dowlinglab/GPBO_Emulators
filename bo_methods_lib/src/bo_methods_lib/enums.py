@@ -1,3 +1,6 @@
+"""Enumerations for GPBO configuration: method (MethodName), GP kernel (Kernel),
+sampling scheme (GenMethod), and exploration-bias schedule (EpSchedule).
+"""
 from enum import Enum
 
 

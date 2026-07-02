@@ -1,3 +1,6 @@
+"""GP emulators: the GPEmulator base class plus ObjectiveGP (GP fits the SSE objective;
+Type-1) and EmulatorGP (GP emulates the model output; Type-2).
+"""
 import numpy as np
 import pandas as pd
 import math

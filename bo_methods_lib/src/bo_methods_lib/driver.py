@@ -1,3 +1,6 @@
+"""GPBODriver: orchestrates the Bayesian-optimization loop (data prep, GP fitting,
+acquisition optimization, termination, and results assembly).
+"""
 import numpy as np
 import pandas as pd
 import scipy

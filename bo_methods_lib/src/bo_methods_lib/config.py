@@ -1,3 +1,6 @@
+"""BOConfig: the Bayesian-optimization run configuration (a validated dataclass;
+formerly CaseStudyParameters).
+"""
 import numpy as np
 import warnings
 from datetime import datetime

@@ -1,3 +1,6 @@
+"""Data: container for parameter (theta) / state-point (x) / objective (SSE) values and
+the GP predictions attached to them during a run.
+"""
 import numpy as np
 
 

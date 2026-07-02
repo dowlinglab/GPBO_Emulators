@@ -8,7 +8,7 @@ example sets a case study + method and calls :func:`run_case_study`; see
 All example runs use small budgets and fixed seeds so they finish quickly and
 reproducibly — they demonstrate the API, they are not paper-scale studies.
 """
-from bo_methods_lib.GPBO_Classes_New import (
+from bo_methods_lib import (
     MethodName,
     EpSchedule,
     Kernel,
@@ -18,7 +18,7 @@ from bo_methods_lib.GPBO_Classes_New import (
     BOConfig,
     GPBODriver,
 )
-from bo_methods_lib.case_studies import (
+from bo_methods_lib import (
     get_case_study,
     make_case_study_simulator,
 )
