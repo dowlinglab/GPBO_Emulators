@@ -20,7 +20,7 @@ from .config import BOConfig
 from .simulator import Simulator
 from .data import Data
 from .exploration import ExplorationBias
-from .emulators import GPEmulator, ObjectiveGP, EmulatorGP
+from .emulators import GPEmulator, ObjectiveGP, EmulatorGP, build_gp_emulator
 from .results import BOResults
 
 
@@ -172,63 +172,22 @@ class GPBODriver:
         gp_emulator: GPEmulator
             Class for the GP emulator
         """
-        # Determine Emulator Status, set gp_data data, and ininitalize correct GPEmulator child class
-        if self.method.is_emulator == False:
-            all_gp_data = self.sim_sse_data
-            all_val_data = self.val_sse_data
-            k = np.maximum(self.exp_data.n_x - 1, 1)
-            # If using objective sse use var of a chi^2 distribution (2k)
-            if not self.method.log_scaled and self.simulator.noise_std is not None:
-                noise_scl_fact = np.sqrt(2 * k)
-                noise_std = self.simulator.noise_std * noise_scl_fact
-            # If using objective ln(sse) guess the noise std
-            else:
-                noise_std = None
-
-            gp_emulator = ObjectiveGP(
-                all_gp_data,
-                all_val_data,
-                None,
-                None,
-                None,
-                self.cs_params.kernel,
-                self.cs_params.lenscl,
-                noise_std,
-                self.cs_params.outputscl,
-                self.cs_params.retrain_GP,
-                self.cs_params.seed,
-                self.cs_params.normalize,
-                None,
-                None,
-                None,
-                None,
-            )
-        else:
-            all_gp_data = self.sim_data
-            all_val_data = self.val_data
-            noise_std = (
-                self.simulator.noise_std
-            )  # Yexp_std is exactly the noise_std of the GP Kernel
-            gp_emulator = EmulatorGP(
-                all_gp_data,
-                all_val_data,
-                None,
-                None,
-                None,
-                self.cs_params.kernel,
-                self.cs_params.lenscl,
-                noise_std,
-                self.cs_params.outputscl,
-                self.cs_params.retrain_GP,
-                self.cs_params.seed,
-                self.cs_params.normalize,
-                None,
-                None,
-                None,
-                None,
-            )
-
-        return gp_emulator
+        # Build the right emulator (ObjectiveGP / EmulatorGP) via the shared factory.
+        return build_gp_emulator(
+            self.method,
+            self.sim_data,
+            self.sim_sse_data,
+            self.val_data,
+            self.val_sse_data,
+            self.cs_params.kernel,
+            self.cs_params.lenscl,
+            self.cs_params.outputscl,
+            self.cs_params.retrain_GP,
+            self.cs_params.seed,
+            self.cs_params.normalize,
+            self.simulator.noise_std,
+            self.exp_data.n_x,
+        )
 
     def __get_best_error(self):
         """

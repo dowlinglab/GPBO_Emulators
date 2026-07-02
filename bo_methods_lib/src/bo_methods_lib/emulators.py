@@ -1894,3 +1894,71 @@ class EmulatorGP(GPEmulator):
 
 
 ##Again, composition instead of inheritance
+
+
+def build_gp_emulator(
+    method,
+    sim_data,
+    sim_sse_data,
+    val_data,
+    val_sse_data,
+    kernel,
+    lenscl,
+    outputscl,
+    retrain_GP,
+    seed,
+    normalize,
+    simulator_noise_std,
+    n_x,
+):
+    """
+    Construct the right GP emulator (ObjectiveGP or EmulatorGP) for a method.
+
+    Factory extracted verbatim from GPBODriver.__gen_emulator so it can be reused (e.g. by
+    the GP-diagnostics API) without a driver. The returned emulator is UNfitted -- call
+    split_train_test(...) then fit().
+
+    Parameters
+    ----------
+    method : GPBOMethod
+    sim_data, sim_sse_data : Data
+        Simulation data (model outputs) and its SSE form. EmulatorGP uses sim_data;
+        ObjectiveGP uses sim_sse_data.
+    val_data, val_sse_data : Data or None
+        Optional validation data (same two forms).
+    kernel, lenscl, outputscl, retrain_GP, seed, normalize :
+        GP hyperparameter / training configuration (from BOConfig).
+    simulator_noise_std : float or None
+        The simulator's noise standard deviation.
+    n_x : int
+        Number of experimental conditions (exp_data.n_x); sets the chi-squared noise scale
+        for the standard (objective) GP.
+
+    Returns
+    -------
+    GPEmulator (ObjectiveGP or EmulatorGP)
+    """
+    if method.is_emulator == False:
+        all_gp_data = sim_sse_data
+        all_val_data = val_sse_data
+        k = np.maximum(n_x - 1, 1)
+        # If using objective sse use var of a chi^2 distribution (2k)
+        if not method.log_scaled and simulator_noise_std is not None:
+            noise_scl_fact = np.sqrt(2 * k)
+            noise_std = simulator_noise_std * noise_scl_fact
+        # If using objective ln(sse) guess the noise std
+        else:
+            noise_std = None
+        gp_emulator = ObjectiveGP(
+            all_gp_data, all_val_data, None, None, None, kernel, lenscl, noise_std,
+            outputscl, retrain_GP, seed, normalize, None, None, None, None,
+        )
+    else:
+        all_gp_data = sim_data
+        all_val_data = val_data
+        noise_std = simulator_noise_std  # Yexp_std is exactly the noise_std of the GP Kernel
+        gp_emulator = EmulatorGP(
+            all_gp_data, all_val_data, None, None, None, kernel, lenscl, noise_std,
+            outputscl, retrain_GP, seed, normalize, None, None, None, None,
+        )
+    return gp_emulator

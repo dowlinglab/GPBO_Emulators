@@ -34,6 +34,10 @@ from .case_studies import (
     get_cs_class_from_val,
 )
 
+# GP-diagnostics API (examine a fitted GP before running BO). Submodule import is light
+# (gpflow loads lazily only when a GP is actually built).
+from . import diagnostics
+
 try:  # populated by versioningit at build/install time
     from ._version import __version__
 except Exception:  # editable/source checkout without a built version file
@@ -60,5 +64,6 @@ __all__ = [
     "make_case_study_simulator",
     "simulator_helper_test_fxns",
     "get_cs_class_from_val",
+    "diagnostics",
     "__version__",
 ]
