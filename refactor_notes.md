@@ -508,16 +508,13 @@ migration (7b) → emulator class renames `ObjectiveGP`/`EmulatorGP` (8) → Dat
    column-string renames here** (in `results.py`, with named constants; update `capture_*.final_best`).
 4. `BODriver` decomposition (slim orchestrator + `AcquisitionOptimizer` + `ResultStore`).
 5. GP-diagnostics API (`diagnostics.py`: fit-report + parity plot on the redesigned emulator).
-6. **Wire the real-calibration execution path** (user-endorsed; a separate spawned session ran a
-   first cut — reconcile before re-implementing). `CalibrationProblem(..., experimental_data=(x,y),
-   true_params=None)` VALIDATES today but does not RUN: `make_case_study_simulator` passes
-   `true_params` as `Simulator.theta_ref`, and `Simulator.__init__` asserts `theta_ref` is a
-   list/ndarray (fails on None); and `generate_experimental_data` synthesizes data from `theta_ref`
-   rather than using the user's measured `(x, y)`. Needed: (1) Simulator/driver accept a
-   user-provided `experimental_data` `Data` object (skip synthetic generation) with `theta_ref=None`;
-   (2) a builder that routes `experimental_data` into the `exp_data` the `GPBODriver` consumes;
-   (3) an `examples/` script demonstrating it end-to-end; (4) golden gate stays green (synthetic path
-   unchanged). See the note in `examples/run_user_defined_problem.py`.
+6. ✅ **DONE (inc 13, commit `524f981`)** — real-calibration execution path wired.
+   `CalibrationProblem(experimental_data=(x,y), true_params=None)` now runs end-to-end: `Simulator`
+   accepts `theta_ref=None` (requires all params calibrated); `evaluate_model` uses the sampled theta
+   as the full vector when `theta_ref is None`; new `Simulator.set_experimental_data(x, y)` builds exp
+   data from measured observations. `examples/run_real_calibration.py` recovers ~[1.00,-1.00] (SSE 5e-4)
+   from 8 noisy points. Golden 9/9 (synthetic byte-identical); net 5/5; unit + slow tests pass.
+   NOTE: partial real calibration (fixing some params) is intentionally unsupported for now (asserted).
 7. Phases 5 (tests) / 6 (docs) / 7 (clean repo + package/`paper` split).
 (Back-compat shims kept with `TODO(refactor): remove`: `get_cs_class_from_val`,
 `simulator_helper_test_fxns`; internal helpers `set_gp_model`/`set_gp_model_data` could be privatized.)
