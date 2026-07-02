@@ -4,7 +4,8 @@ Gaussian-process Bayesian optimization (GPBO) methods for nonlinear model calibr
 the library accompanying Carlozo, Wang & Dowling, *"Bayesian Optimization Methods for
 Nonlinear Model Calibration"* (Ind. Eng. Chem. Res. 2025).
 
-> Packaging/redesign refactor in progress — see `../refactor_notes.md`.
+> Packaging/redesign refactor in progress (public API is stabilizing) — see
+> `../refactor_notes.md` for status and remaining work.
 
 ## Install (development)
 
@@ -76,9 +77,10 @@ sim = make_case_study_simulator(problem, 0, None, 1)
 ```
 
 `CalibrationProblem` validates its inputs eagerly (parameter/bounds lengths, bound
-ordering, `true_params` in-bounds, and a trial `model(theta, x)` call). Real calibration
-against measured data (`experimental_data=(x, y)`, no `true_params`) is expressed the same
-way; end-to-end execution of that path is still being wired (see `refactor_notes.md`).
+ordering, `true_params` in-bounds, and a trial `model(theta, x)` call). **Real calibration**
+against measured data — pass `experimental_data=(x, y)` and omit `true_params` — is
+expressed the same way and runs end-to-end (see `examples/run_real_calibration.py`, which
+recovers parameters from noisy measurements with no ground truth).
 
 ## Methods (paper Table 1)
 
@@ -86,11 +88,33 @@ way; end-to-end execution of that path is still being wired (see `refactor_notes
 `LOG_INDEPENDENCE`, `SPARSE_GRID`, `MONTE_CARLO`, `EXPECTED_SSE` (emulator GP). The
 sparse-grid method needs the `sparsegrid` extra (Tasmanian).
 
+## GP diagnostics — check the emulator before running BO
+
+Emulator GPBO only works well when the GP is good — accurate **and** with trustworthy
+uncertainty. `bo_methods_lib.diagnostics` reports both, using GP best practices, and is
+designed to be easy to run before committing to a full BO study:
+
+```python
+from bo_methods_lib import diagnostics
+
+emulator = diagnostics.fit_gp(method, sim, exp, sim_data, sse_data, config, sep_fact=0.8)
+report = diagnostics.evaluate_gp(emulator)      # held-out split
+print(report.summary())                          # accuracy + calibration verdict
+cv = diagnostics.cross_validate_gp(method, sim, exp, sim_data, sse_data, config,
+                                    holdout_frac=0.2, n_repeats=5)
+report.plot_all()                                # parity | calibration | residual-QQ
+```
+
+`GPDiagnostics` covers accuracy (R²/RMSE/MAE/MAPE) and uncertainty calibration —
+standardized residuals, reduced χ², interval coverage (50/90/95%), NLPD, CRPS, sharpness,
+and miscalibration area — on a held-out split and via cross-validation. See
+`examples/inspect_gp_fit.py`.
+
 ## Analysis & plotting (signac-free)
 
-`bo_methods_lib.analyze_data` and `bo_methods_lib.GPBO_Classes_plotters` provide per-run
-analysis and diagnostic plots that work without signac, via a `JobContext` handle over a
-results directory. (Module names will become `analysis` / `plotting` in a later step.)
+`bo_methods_lib.analysis` and `bo_methods_lib.plotting` provide per-run analysis and
+diagnostic plots that work without signac, via a `JobContext` handle over a results
+directory (see `examples/analyze_and_plot.py`).
 
 ## Scope
 
