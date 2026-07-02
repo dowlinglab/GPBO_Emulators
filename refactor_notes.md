@@ -501,7 +501,39 @@ migration (7b) → emulator class renames `ObjectiveGP`/`EmulatorGP` (8) → Dat
 
 **Remaining:**
 1. ✅ **DONE (inc 12)** `ExpectedImprovement` strategy-at-construction (drop `type_1`/`type_2`).
-2. `Data` typed split (riskiest; design Q3). **Scope analysis (done):** `Data` is constructed 18× and
+2. `Data` typed split (riskiest; design Q3). **STATUS 2026-07-02: parts A + B + C-part-1 DONE
+   (commits `5a8d452`, `519c361`, `ecc9f52`); C-part-2 (end internal mutation) DEFERRED to a
+   supervised pass by user decision.**
+   - **A (done, `5a8d452`):** thin delegating subclasses `ExperimentalData`/`SimulationData`/
+     `ObjectiveData`/`CandidateSet` in `data.py` (forward to `Data.__init__`; `isinstance(_, Data)`
+     and all attrs identical). Migrated the golden-covered construction sites: simulator (4:
+     exp synth+real, sim shell, sse), emulators (4: train/test ×2), driver (5: candidate sets).
+     analysis.py sites left as raw `Data`. Golden 9/9 byte-identical; net; 61 fast tests.
+   - **B (done, `519c361`):** added coverage BEFORE the return-contract change. `verify_analysis`
+     net now has a Data-aware fingerprint (nansum per prediction field) and 3 new checks —
+     `gp_parity_data` (predict), `gp_heat_map_data` (predict_sse), `gp_heat_map_data_ei`
+     (expected_improvement); net is 8/8, deterministic (they use the SAVED trained GP). Enriching
+     the fixture statepoint to match its own BOConfig shifted only the two trajectory fingerprints
+     (regenerated). Also fixed a latent bug this surfaced: `gp_heat_map_data` called
+     `driver._GPBO_Driver__get_best_error()` (pre-rename mangled name) → AttributeError on any
+     heat-map analysis; now `_GPBODriver__get_best_error`.
+   - **C-part-1 (done, `ecc9f52`):** `GPPrediction(mean, variance, covariance, as_covar)` in
+     `data.py`, returned by `predict`/`predict_sse`. Backward-compatible: iterable+indexable so
+     `mean, var = emulator.predict(...)` (and `covar=True` → covariance) keep working; `.mean`/
+     `.variance`/`.covariance` give named access. Predictions are STILL mutated onto Data.
+     Golden 9/9; net 8/8; 61 fast tests. Exported from facade + `__init__`.
+   - **C-part-2 (DEFERRED — supervised, gated):** physically END the mutate-onto-Data pattern.
+     GOTCHA (why it's deferred): the driver hot path threads one `sp_data` object through
+     `predict → predict_sse → expected_improvement`, and `predict_sse` READS `data.gp_mean` that
+     `predict` mutated — so the mutation is a load-bearing PERF optimization (predict is "the
+     slowest step"; recomputing would double it). Safe mechanic: add a `prediction=GPPrediction`
+     kwarg to `predict_sse` (and the EI path) so the already-computed prediction is PASSED instead
+     of read off Data; then drop the `data.gp_* = ...` writes and update readers to the returned
+     objects. Consumers to migrate: emulators `predict_sse`/EI (both `ObjectiveGP`/`EmulatorGP`),
+     driver `sp_data`/candidate flow, analysis `gp_parity_data`/`gp_heat_map_data` (now net-covered).
+     Coverage in place: golden (driver, both emulator types, byte-identical) + net 8/8 (analysis
+     predict/predict_sse/EI). Do it as its own focused increment.
+   **Scope analysis (original):** `Data` is constructed 18× and
    its attributes accessed 400+× across simulator/emulators/driver/analysis. Site roles: experimental
    (2: `simulator.generate_experimental_data`/`set_experimental_data`), simulation (1), objective/SSE
    (1: `to_sse_data`), train/test splits (4, in `emulators`), and ~10 candidate/query sets
@@ -528,9 +560,27 @@ migration (7b) → emulator class renames `ObjectiveGP`/`EmulatorGP` (8) → Dat
    `from .<mod> import ...`, kept as a compat shim so `__init__`/all call sites are unchanged).
    Peripheral modules renamed `GPBO_Class_fxns→case_studies`, `analyze_data→analysis`,
    `GPBO_Classes_plotters→plotting`. Golden 9/9; net 5/5; 43 fast + 2 slow tests.
-   **STILL PENDING: the DEFERRED DataFrame column-string renames** (§7). Analysis net is now
-   column-name-aware (records the 28-col set of `get_run_dataframe`) so per-run readers are covered.
-   **BLOCKER found (do NOT do this blindly):** the results_df column names `"BO Method"`,
+   **STILL PENDING: the DEFERRED DataFrame column-string renames** (§7). **DECISION 2026-07-02:
+   DEFER ALL column renames to the Phase-7 package/paper split** (user-confirmed), after a full
+   sizing showed the surface is far larger and less coverable than the §7 map implies:
+   - **~300+ literal occurrences** across `driver`/`analysis`/`plotting`: `"BO Method"` ×82,
+     `"CS Name"` ×54, `"Max Evals"` ×24, `"Theta Min Obj"` ×20, `"Run Number"` ×15, etc.
+   - **The §7 map (24 cols) is incomplete relative to the real column universe.** A whole sibling
+     schema is unmapped — `"CS Name"`/`"CS Name Val"`, `"Run Number"`, `"Avg Evals(/Tot)"`,
+     `"Median Loss"`/`"IQR Loss"`, `"L2 Norm Theta"`, `"Std Evals"`, `"Run Time"`, … — and it is
+     concatenated/grouped WITH the §7 shared columns in the LS/DFO benchmark + cross-method code.
+   - **Coverage is partial:** golden + net cover the per-run GPBO columns (`get_run_dataframe`,
+     `best_error`, trajectories, `capture.final_best`), but NOT `plotting.py` (28× `"BO Method"`)
+     and NOT the LS/DFO `groupby`/`concat` aggregation (needs a live signac project).
+   So a blind rename would silently half-rename the shared schema the uncovered paper code groups
+   on. Phase-7 plan: build results_df with new snake_case names in `driver.py` (or a single
+   `results_df.rename(columns=RESULTS_COLUMN_MAP)` at the OUTPUT BOUNDARY, keeping the driver's
+   internal termination-loop reads on old names to shrink the diff), update ALL readers
+   (`analysis`/`plotting`/examples/`capture_*.final_best`), and rename the shared columns in the
+   LS/DFO benchmark builders in lockstep — validating against a live signac run. Extend the §7 map
+   to cover the sibling schema first. Net records column SETS so a botched per-run rename is caught;
+   add a plotting smoke check to the net before renaming plotting.
+   **Original BLOCKER note:** the results_df column names `"BO Method"`,
    `"Run Number"`, `"Max Evals"`, `"Termination"` (and likely others) are SHARED BY DESIGN with the
    LS/DFO benchmark dataframes — the paper code concatenates GPBO+LS+DFO results and groups by them
    (e.g. `groupby(["BO Method", "CS Name Val", "Run Number"])` in `analysis.py:3291`; `"Max Evals":
