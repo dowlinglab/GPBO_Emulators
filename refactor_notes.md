@@ -508,10 +508,20 @@ migration (7b) → emulator class renames `ObjectiveGP`/`EmulatorGP` (8) → Dat
    `from .<mod> import ...`, kept as a compat shim so `__init__`/all call sites are unchanged).
    Peripheral modules renamed `GPBO_Class_fxns→case_studies`, `analyze_data→analysis`,
    `GPBO_Classes_plotters→plotting`. Golden 9/9; net 5/5; 43 fast + 2 slow tests.
-   **STILL PENDING: the DEFERRED DataFrame column-string renames** (§7) — do them where the
-   results_df is BUILT (`driver.py`) + its readers (`analysis.py`/`plotting.py`) +
-   `capture_*.final_best`; first strengthen the analysis net to record the exact column-name SET
-   (its numeric fingerprints are name-independent). Tracked as task #16.
+   **STILL PENDING: the DEFERRED DataFrame column-string renames** (§7). Analysis net is now
+   column-name-aware (records the 28-col set of `get_run_dataframe`) so per-run readers are covered.
+   **BLOCKER found (do NOT do this blindly):** the results_df column names `"BO Method"`,
+   `"Run Number"`, `"Max Evals"`, `"Termination"` (and likely others) are SHARED BY DESIGN with the
+   LS/DFO benchmark dataframes — the paper code concatenates GPBO+LS+DFO results and groups by them
+   (e.g. `groupby(["BO Method", "CS Name Val", "Run Number"])` in `analysis.py:3291`; `"Max Evals":
+   ["mean","std"]` on `df_all_ls_best`). Renaming only the results_df would silently break that
+   cross-method aggregation, which is **uncovered by the golden gate or the net** (needs a live signac
+   project). So the column renames are ENTANGLED with the paper benchmark code. Recommended: do them
+   together with the paper code, or AFTER the Phase-7 package/paper split severs the coupling — build
+   the results_df with new snake_case names in `driver.py`, update the per-run readers
+   (`analysis.py`/`plotting.py`/examples/`capture_*.final_best`), and rename the shared columns in the
+   LS/DFO benchmark builders in lockstep. The safe mechanic is a `RESULTS_COLUMN_MAP` applied at the
+   results_df output boundary + a matching map in the benchmark-df builders. Tracked as task #16.
 4. `BODriver` decomposition (slim orchestrator + `AcquisitionOptimizer` + `ResultStore`).
 5. GP-diagnostics API (`diagnostics.py`: fit-report + parity plot on the redesigned emulator).
 6. ✅ **DONE (inc 13, commit `524f981`)** — real-calibration execution path wired.
