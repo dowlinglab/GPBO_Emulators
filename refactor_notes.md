@@ -500,12 +500,18 @@ migration (7b) → emulator class renames `ObjectiveGP`/`EmulatorGP` (8) → Dat
 `expected_improvement` (11a-c) + 3-step init → `fit()` (11d).
 
 **Remaining:**
-1. `ExpectedImprovement` strategy-at-construction (drop `type_1`/`type_2`).
+1. ✅ **DONE (inc 12)** `ExpectedImprovement` strategy-at-construction (drop `type_1`/`type_2`).
 2. `Data` typed split (riskiest — do behind a `Data` alias shim; design Q3).
-3. **module split** of the monolith into `enums/methods/config/data/simulator/emulators/acquisition/
-   exploration/driver/results.py` (+ rename modules `GPBO_Class_fxns→case_studies`,
-   `analyze_data→analysis`, `GPBO_Classes_plotters→plotting`). **Do the DEFERRED DataFrame
-   column-string renames here** (in `results.py`, with named constants; update `capture_*.final_best`).
+3. ✅ **DONE (module split, commits `2eb9958`/`1305c83`/rename commit)** — the 6800-line
+   `GPBO_Classes_New.py` is split into `enums/exploration/config/data/methods/simulator/acquisition/
+   emulators/results/driver.py` (facade-based: `GPBO_Classes_New.py` is now 67 lines of
+   `from .<mod> import ...`, kept as a compat shim so `__init__`/all call sites are unchanged).
+   Peripheral modules renamed `GPBO_Class_fxns→case_studies`, `analyze_data→analysis`,
+   `GPBO_Classes_plotters→plotting`. Golden 9/9; net 5/5; 43 fast + 2 slow tests.
+   **STILL PENDING: the DEFERRED DataFrame column-string renames** (§7) — do them where the
+   results_df is BUILT (`driver.py`) + its readers (`analysis.py`/`plotting.py`) +
+   `capture_*.final_best`; first strengthen the analysis net to record the exact column-name SET
+   (its numeric fingerprints are name-independent). Tracked as task #16.
 4. `BODriver` decomposition (slim orchestrator + `AcquisitionOptimizer` + `ResultStore`).
 5. GP-diagnostics API (`diagnostics.py`: fit-report + parity plot on the redesigned emulator).
 6. ✅ **DONE (inc 13, commit `524f981`)** — real-calibration execution path wired.
