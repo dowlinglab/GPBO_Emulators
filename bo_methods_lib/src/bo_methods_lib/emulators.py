@@ -8,7 +8,7 @@ import copy
 from enum import Enum
 from sklearn.preprocessing import StandardScaler, PowerTransformer, RobustScaler
 from .enums import Kernel
-from .data import Data, SimulationData
+from .data import Data, SimulationData, GPPrediction
 from .methods import GPBOMethod
 from .exploration import ExplorationBias
 from .acquisition import ExpectedImprovement
@@ -707,7 +707,7 @@ class GPEmulator:
         data.gp_var = gp_var
         data.gp_covar = gp_covar
 
-        return gp_mean, (gp_covar if covar else gp_var)
+        return GPPrediction(gp_mean, variance=gp_var, covariance=gp_covar, as_covar=covar)
 
 
 class ObjectiveGP(GPEmulator):
@@ -1040,7 +1040,9 @@ class ObjectiveGP(GPEmulator):
             data.gp_var is not None
         ), "Must have the GP's mean and standard deviation. Hint: Use predict()"
 
-        return self.__eval_gp_sse_var(data, covar)
+        self.__eval_gp_sse_var(data, covar)  # populates data.sse / sse_var / sse_covar
+        return GPPrediction(data.sse, variance=data.sse_var,
+                            covariance=data.sse_covar, as_covar=covar)
 
     def calc_best_error(self):
         """
@@ -1625,7 +1627,9 @@ class EmulatorGP(GPEmulator):
             exp_data.y_vals is not None
         ), "exp_data.x_vals and exp_data.y_vals must exist!"
 
-        return self.__eval_gp_sse_var(data, method, exp_data, covar)
+        self.__eval_gp_sse_var(data, method, exp_data, covar)  # populates data.sse / sse_var / sse_covar
+        return GPPrediction(data.sse, variance=data.sse_var,
+                            covariance=data.sse_covar, as_covar=covar)
 
     def calc_best_error(self, method, exp_data):
         """

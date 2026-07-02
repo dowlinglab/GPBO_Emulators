@@ -1,7 +1,46 @@
 """Data: container for parameter (theta) / state-point (x) / objective (SSE) values and
 the GP predictions attached to them during a run.
 """
+from dataclasses import dataclass
+from typing import Any
+
 import numpy as np
+
+
+@dataclass
+class GPPrediction:
+    """Result of a GP prediction: posterior ``mean`` and its ``variance`` / ``covariance``.
+
+    Introduced as part of the Data split (design Q3) to give predictions a typed result
+    object instead of mutating them onto a ``Data`` instance. It stays fully
+    backward-compatible with the historical ``(mean, var_or_covar)`` tuple return: it is
+    iterable and indexable, so ``mean, var = emulator.predict(...)`` (and
+    ``mean, covar = emulator.predict(..., covar=True)``) keep working unchanged, while
+    ``.mean`` / ``.variance`` / ``.covariance`` provide named access.
+
+    The second element of the legacy tuple was the covariance when ``covar=True`` was
+    requested and the marginal variance otherwise; ``as_covar`` records that choice so the
+    iteration protocol reproduces it exactly.
+    """
+
+    mean: Any
+    variance: Any = None
+    covariance: Any = None
+    as_covar: bool = False
+
+    def _second(self):
+        """The legacy second tuple element (covariance if requested, else variance)."""
+        return self.covariance if self.as_covar else self.variance
+
+    def __iter__(self):
+        yield self.mean
+        yield self._second()
+
+    def __getitem__(self, index):
+        return (self.mean, self._second())[index]
+
+    def __len__(self):
+        return 2
 
 
 class Data:

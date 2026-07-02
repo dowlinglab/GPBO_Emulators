@@ -54,6 +54,7 @@ from .data import (
     SimulationData,
     ObjectiveData,
     CandidateSet,
+    GPPrediction,
 )
 from .config import (
     BOConfig,
