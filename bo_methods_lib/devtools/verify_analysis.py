@@ -39,7 +39,11 @@ def _fingerprint(obj):
         numeric = obj.select_dtypes(include=[np.number])
         numeric = numeric[[c for c in numeric.columns if "time" not in str(c).lower()]]
         num = numeric.to_numpy(dtype=float)
+        # Record the exact column-name SET too: nansum is name-independent, so without this a
+        # botched DataFrame column rename (drop/typo/collision) would not be caught. When the §7
+        # column renames land, this list changes deliberately and the golden is regenerated.
         return {"kind": "df", "shape": list(obj.shape),
+                "columns": sorted(str(c) for c in obj.columns),
                 "nansum": round(float(np.nansum(num)), 6)}
     if isinstance(obj, np.ndarray):
         a = obj.astype(float) if obj.dtype != object else None
