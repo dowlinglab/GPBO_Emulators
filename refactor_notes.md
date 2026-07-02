@@ -545,11 +545,21 @@ migration (7b) → emulator class renames `ObjectiveGP`/`EmulatorGP` (8) → Dat
 4. `BODriver` decomposition (slim orchestrator + `AcquisitionOptimizer` + `ResultStore`). PARTIAL:
    the emulator build is now the reusable `build_gp_emulator(...)` factory in `emulators.py`
    (extracted from `__gen_emulator`); `AcquisitionOptimizer`/`ResultStore` still to extract.
-5. ✅ **DONE** — GP-diagnostics API (`diagnostics.py`, commit `a164c9e`, DRAFT): `fit_gp(...)` builds+trains
-   the emulator with a held-out test split; `gp_fit_report(...)` → `GPFitReport` (R²/RMSE/MAPE +
-   hyperparameters); `plot_gp_parity(...)`. Exposed as `bo_methods_lib.diagnostics`;
-   `examples/inspect_gp_fit.py` + slow tests. Report contents to be refined (kernel condition number
-   is a noted future add). Golden 9/9.
+5. ✅ **DONE + EXPANDED (user-directed)** — GP-diagnostics API (`diagnostics.py`). Now the full GP
+   "best practices", easy to use (motivation: emulator BO fails when GPs are "meh"):
+   - `fit_gp(...)` builds+trains the emulator holding out a test split.
+   - `evaluate_gp(emulator)` → `GPDiagnostics`: accuracy (R²/RMSE/MAE/MAPE) AND uncertainty
+     calibration — standardized residuals mean(z)~0 / std(z)~1, reduced χ²~1, interval coverage
+     @50/90/95%, NLPD, miscalibration area — computed on the GP's native target.
+   - `cross_validate_gp(...)` → `GPDiagnostics` via repeated random hold-out (leave-N-out style).
+   - `GPDiagnostics.summary()` (with a calibration verdict) + `.parity_plot()`/`.calibration_plot()`/
+     `.residual_plot()`/`.plot_all()`.
+   - `gp_fit_report` kept as a thin alias. `bo_methods_lib.diagnostics`; `examples/inspect_gp_fit.py`.
+   Verified: metric-math unit tests (perfect→R²=1; calibrated samples→std_z≈1, coverage≈nominal;
+   overconfident detected) + slow end-to-end (well-trained CS1 GP → R²>0.9 for both GP types; a
+   under-trained GP correctly shows R²≈0). NOTE: on near-perfect synthetic fits the GPs read as
+   UNDERCONFIDENT (std_z≪1) — a real, useful signal. `build_gp_emulator` factory underpins it.
+   Possible future adds: kernel condition number, CRPS, exact k-fold (currently repeated hold-out).
 6. ✅ **DONE (inc 13, commit `524f981`)** — real-calibration execution path wired.
    `CalibrationProblem(experimental_data=(x,y), true_params=None)` now runs end-to-end: `Simulator`
    accepts `theta_ref=None` (requires all params calibrated); `evaluate_model` uses the sampled theta
