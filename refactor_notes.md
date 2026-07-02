@@ -522,8 +522,14 @@ migration (7b) → emulator class renames `ObjectiveGP`/`EmulatorGP` (8) → Dat
    (`analysis.py`/`plotting.py`/examples/`capture_*.final_best`), and rename the shared columns in the
    LS/DFO benchmark builders in lockstep. The safe mechanic is a `RESULTS_COLUMN_MAP` applied at the
    results_df output boundary + a matching map in the benchmark-df builders. Tracked as task #16.
-4. `BODriver` decomposition (slim orchestrator + `AcquisitionOptimizer` + `ResultStore`).
-5. GP-diagnostics API (`diagnostics.py`: fit-report + parity plot on the redesigned emulator).
+4. `BODriver` decomposition (slim orchestrator + `AcquisitionOptimizer` + `ResultStore`). PARTIAL:
+   the emulator build is now the reusable `build_gp_emulator(...)` factory in `emulators.py`
+   (extracted from `__gen_emulator`); `AcquisitionOptimizer`/`ResultStore` still to extract.
+5. ✅ **DONE** — GP-diagnostics API (`diagnostics.py`, commit `a164c9e`, DRAFT): `fit_gp(...)` builds+trains
+   the emulator with a held-out test split; `gp_fit_report(...)` → `GPFitReport` (R²/RMSE/MAPE +
+   hyperparameters); `plot_gp_parity(...)`. Exposed as `bo_methods_lib.diagnostics`;
+   `examples/inspect_gp_fit.py` + slow tests. Report contents to be refined (kernel condition number
+   is a noted future add). Golden 9/9.
 6. ✅ **DONE (inc 13, commit `524f981`)** — real-calibration execution path wired.
    `CalibrationProblem(experimental_data=(x,y), true_params=None)` now runs end-to-end: `Simulator`
    accepts `theta_ref=None` (requires all params calibrated); `evaluate_model` uses the sampled theta
