@@ -41,11 +41,12 @@ are coarse, whole-path); (ii) docs should describe the FINAL cleaned code, not t
   fixtures (currently only exercised by the devtools net -> 0% in pytest); unit-test the
   acquisition EI math on synthetic arrays; fill exploration/simulator/diagnostics gaps. Gate:
   target coverage met AND golden/net still green.
-- **8.3 Cleanup (gated by 8.2 + golden + net).** Execute the audit's fixes: **fold in 7C**
-  (end predict->Data mutation — it lives in the same emulator code the dedup touches, so do it
-  under the test net rather than twice); dedup the emulator Type1/2 pairs into a shared base;
-  extract the shared `__vector_to_1D_array`; targeted simplification of complexity hotspots;
-  naming fixes. Each landed as a small gated commit.
+- **8.3 Cleanup (gated by 8.2 + golden + net).** Execute the audit's fixes: dedup the emulator
+  Type1/2 pairs into a shared base; extract the shared `__vector_to_1D_array`; dead-code removal;
+  naming fixes; targeted simplification of complexity hotspots; **AND decompose the driver
+  god-class** (~1430 lines -> slim orchestrator + AcquisitionOptimizer / ResultStore / data-prep
+  collaborators — DECISION: in scope, done AFTER the 8.2 net incl. FakeGPBackend protects it).
+  (7C is NOT here — it is done standalone BEFORE Phase 8; see decisions.) Each a small gated commit.
 - **8.4 Docs (last, on final code).** NumPy-style docstrings for every public class/function +
   inline comments on non-obvious logic, across the cleaned modules. (Many already have docstrings
   — audit for completeness/style consistency, don't churn good ones.)
@@ -57,13 +58,18 @@ fixtures + the FakeGPBackend). Genuinely integration-only paths — `gpflow_back
 GP adapter) and the full GP-training loop — stay covered by the slow tests + golden, and are
 explicitly excluded from the unit-coverage target rather than faked into a false green.
 
-## Open decisions (for the user)
-1. **Ordering:** recommended audit→tests→cleanup→docs (docs last, tests before cleanup) vs the
-   stated audit→docs→tests.
-2. **7C:** fold into 8.3 cleanup (recommended — emulators is 9% unit-covered; build the net
-   first) vs finish 7C standalone now under the current coarse gates.
-3. **Cleanup aggressiveness:** conservative (dedup + dead code + naming + 7C, NO structural
-   surgery) vs also tackle the **driver god-class decomposition** (~1430 lines, 8+
-   responsibilities -> AcquisitionOptimizer / ResultStore / data-prep collaborators; high
-   value, high risk/effort — refactor_notes flagged it, partially started via build_gp_emulator).
-4. **Coverage target** number (default ~80%).
+## Decisions — RESOLVED 2026-07-02
+1. **Ordering:** audit → tests → cleanup → docs (docs last; unit-test net before cleanup).
+2. **7C:** done STANDALONE, BEFORE Phase 8, under the current golden+net gates (plan-first
+   prompt already out with Sonnet). NOT folded into 8.3. Consequence: emulators.py is touched
+   by 7C now and again by the 8.3 dedup — accepted.
+3. **Cleanup aggressiveness:** AGGRESSIVE — include the driver god-class decomposition in 8.3,
+   sequenced after the 8.2 test net (incl. FakeGPBackend) so it is protected.
+4. **Coverage target:** ~80% line coverage from the fast (non-slow) suite (baseline 32%);
+   gpflow_backend + the real GP-training loop stay integration/slow-covered, excluded from the
+   unit target.
+
+## Overall sequence now
+7C (standalone, now) → **Phase 8**: 8.1 audit → 8.2 unit-test net (~80%, FakeGPBackend +
+JobContext fixtures) → 8.3 cleanup (dedup + dead code + naming + driver decomposition) → 8.4
+NumPy docstrings + inline comments → **Phase 9** (paper reproduction).
