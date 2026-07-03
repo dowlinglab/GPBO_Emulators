@@ -134,9 +134,10 @@ of the reproduction pipeline (matches the original plan wording).
 - **7A (migration) — DONE (emcal commit `5cece1e`).** Bucket A copied; import renamed
   `bo_methods_lib`->`emcal`; devtools + baselines ported; versioningit + CI wired. Parity
   verified: 79 tests, golden 9/9, net 8/8, wheel builds + `twine check` pass. No trim/
-  renames/mutation-removal/release. (Flag: emcal adopted **BSD-3-Clause, Dowling-only** for
-  LICENSE + pyproject authors, diverging from the source's MIT / Carlozo-Wang-Dowling —
-  confirm this is intended before release; Carlozo authored the original code.)
+  renames/mutation-removal/release. (License RESOLVED 2026-07-02: emcal uses
+  **BSD-3-Clause**, authors **Alexander Dowling and Montana Carlozo** — the emcal session
+  was told to update authors accordingly. This intentionally diverges from the source's
+  MIT / Carlozo-Wang-Dowling.)
   **GUARD GAP found for 7B:** `plotting.py` does `from .analysis import *` and
   `isinstance`-checks `All_CS_Analysis`/`LS_Analysis`, and has NO net/test coverage — so the
   trim must add a plotting smoke check to the net BEFORE removing those classes.
