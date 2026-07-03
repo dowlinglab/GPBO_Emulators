@@ -146,3 +146,37 @@ of the reproduction pipeline (matches the original plan wording).
   archive-only); then the §7 column renames via the boundary map.
 - **7C (in emcal, gated):** GPPrediction C-part-2 (end internal mutation).
 - **Release:** tag `v0.1.0`, publish over the placeholder (Trusted Publishing).
+
+### 7B approved boundary (map+guard done: emcal commits `31184f4` net guard, `ca23f72` license)
+Inventory from the emcal session reviewed against the frozen source and APPROVED with two
+corrections:
+- **REMOVE (paper/benchmark/multi-job, archive-only):** classes `All_CS_Analysis`,
+  `LS_Analysis`, `Deriv_Free_Anlys`; `General_Analysis` methods `get_jobs_from_criteria`,
+  `get_df_all_jobs`, `get_best_all_runs`, `get_best_data`, `get_median_data`,
+  `get_mean_data`, `__get_job_list`, `sort_by_meth`, `__calc_l2_norm`; plotting
+  `plot_one_obj_all_methods`, `plot_objs_all_methods`, `plot_local_min_hms`,
+  `plot_hms_all_methods`, `plot_parity`, `hist_categ_min`, `plot_nlr_heat_maps`, and the
+  whole `All_CS_Plotter` class.
+- **KEEP:** the per-run/diagnostic methods (`get_run_dataframe`, `best_error`,
+  `objective_trajectories`, `parameter_trajectories`, `hyperparameter_trajectories`,
+  `gp_parity_data`, `gp_heat_map_data`) + helpers (`load_data`, `save_data`,
+  `str_to_array_df_col`, `__z_choice_helper`, `__rebuild_cs`, `JobContext`, `is_job_like`,
+  `load_gz`) + per-run plots (`plot_hyperparameters`, `plot_parameters`, `plot_gp_fit`).
+- **CORRECTION 1:** `make_dir_name_from_criteria` is **KEEP** (load-bearing for `__init__`
+  which is load-bearing for all KEEP methods), not REMOVE.
+- **CORRECTION 2:** `objective_trajectories` — **refactor** `__preprocess_analyze`'s "objs"
+  branch to set `data_true=data_median=None` (drop the `LS_Analysis` build) rather than stub
+  it; the per-run trajectory survives and the method becomes signac-free. Regenerate its net
+  entry (ok=False -> real fingerprint) deliberately.
+- **Required severs:** (a) the objective_trajectories refactor above; (b) narrow
+  `Plotters.__init__` isinstance to `(General_Analysis,)`; (c) delete `All_CS_Plotter`.
+- **pyproject cleanup:** after removal, `pygad` (only `Deriv_Free_Anlys` used it) can be
+  dropped from the `analysis` extra; reassess whether `signac` is still needed there.
+
+### Coordination note — CRC reproduction needs the REMOVEd analysis/plotting layer
+The code deleted from emcal in 7B (the `*_all_methods` plots, `LS_Analysis` benchmark,
+`All_CS_Analysis` aggregation, `Deriv_Free_Anlys`) IS the paper's figure/benchmark layer.
+It stays in this archive (frozen `bo_methods_lib` retains it). When we later repoint the
+archive's paper scripts to `import emcal` for CRC reproduction, that multi-job/figure layer
+becomes archive-side `paper/` modules that import `emcal` for the per-run pieces. Not needed
+for the trim; tracked here so the reproduction path isn't lost.
