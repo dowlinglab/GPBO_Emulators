@@ -173,6 +173,39 @@ corrections:
 - **pyproject cleanup:** after removal, `pygad` (only `Deriv_Free_Anlys` used it) can be
   dropped from the `analysis` extra; reassess whether `signac` is still needed there.
 
+### 7B trim EXECUTED + verified (emcal `c907620`)
+analysis.py 4117->1456 lines, plotting.py 3904->1103. Reviewed against frozen source:
+emcal analysis.py has exactly the KEEP set (7 per-run methods + helpers +
+make_dir_name_from_criteria), zero REMOVE-set references. Gates: golden 9/9, net 11/11
+(objective_trajectories flipped ok=False->real fingerprint as intended, all else identical),
+73 fast tests. pygad dropped from the `analysis` extra.
+
+### 7B-2 column renames — READY (complete map, unblocked by the trim)
+Authoritative results_df column set = the 28 columns `get_run_dataframe` produces (recorded
+in the net golden). Post-trim there is exactly ONE dataframe owning these names (results_df);
+the LS/DFO/All_CS dataframes that shared them are gone, so the rename is now safe + gated.
+**106 quoted occurrences total** (driver 72, analysis 33, plotting 1, capture scripts 2).
+
+Complete, collision-safe map (apply LONGEST-first; validated no earlier key is a substring
+of a later one, so sequential quoted-literal replace `"Old"`->`"new"` is safe):
+  Min Obj Act Cum->best_sse_actual   Min Obj GP Cum->best_sse_gp   Acq Obj Act Cum->best_sse_at_acq
+  Theta Acq Act Cum->theta_best_at_acq  Theta Obj Act Cum->theta_best_actual  Theta Obj GP Cum->theta_best_gp
+  Min Obj Act->sse_actual   Min Obj GP->sse_gp   Acq Obj Act->sse_at_acq
+  MSE Acq Act->mse_at_acq   MSE Obj Act->mse_actual   MSE Obj GP->mse_gp
+  Theta Min Obj->theta_at_min   Theta Opt Acq->theta_at_acq   Exploration Bias->alpha
+  Total Run Time->total_time   Time/Iter->time_per_iter   Best Error->best_error
+  Opt Acq->acq_value   BO Method->method   BO Iter->bo_iter   Max Evals->max_evals
+  Termination->termination_reason
+  [NEW, not in the original §7 approval:] Run Number->run_number  CS Name->cs_name
+  CS Name Val->cs_name_val   EP Method Val->ep_method_val   Job ID->job_id
+Mechanic: full literal replacement (small universe, strongly gated) over driver/analysis/
+plotting + capture_baseline*.py (the primary-metric read "Min Obj Act Cum"->"best_sse_actual"
+so golden re-reads correctly). Then regenerate the net golden (column-SET entries change to
+snake_case; all nansum VALUES must stay identical) and confirm golden 9/9 unchanged.
+OUT OF SCOPE (do NOT rename): the BOResults `configuration`/summary dict keys (e.g.
+"Retrain GP", "Number of Parameters", "Initial Kernel"), MethodName display names
+("Log Conventional", "Monte Carlo"...), and assertion strings — none are results_df columns.
+
 ### Coordination note — CRC reproduction needs the REMOVEd analysis/plotting layer
 The code deleted from emcal in 7B (the `*_all_methods` plots, `LS_Analysis` benchmark,
 `All_CS_Analysis` aggregation, `Deriv_Free_Anlys`) IS the paper's figure/benchmark layer.
