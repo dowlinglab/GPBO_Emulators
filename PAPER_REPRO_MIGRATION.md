@@ -92,14 +92,44 @@ paper code uses old member NAMES).
 | 7C GPPrediction (end mutation) | pending | reconstituted `gp_parity`/`gp_heat_map`-style methods that call predict/predict_sse must read the returned GPPrediction (mean/variance) instead of Data mutation |
 | shim removal (simulator_helper_test_fxns/get_cs_class_from_val) | future | switch paper to make_case_study_simulator/get_case_study |
 
-## CRC reproduction execution plan (later)
-1. Build `paper/` (scaffolding repointed to emcal + reconstituted analysis/plotting layer).
-2. On the CRC: `pip install emcal[gpflow,sparsegrid,muller]` into a fresh env (replaces the
-   old `gpbo-emul` CRC-prefixed env).
-3. Repoint signac projects/templates to the new env + `import emcal`.
-4. Re-run a SMALL slice first (1 CS × 1 method × few runs) and compare best-SSE to the archived
-   result before launching the full sweep.
-5. Full sweep -> regenerate figures via reconstituted `paper/` plotting -> compare to published.
+## Phase 8 — Paper reproduction execution plan
+(NOTE: not in the original Phases 0-7 plan, which ended at Phase 7 = clean-slate repo +
+package verification. This is the added validation goal.)
+
+Prereqs: `paper/` layer built (scaffolding repointed to emcal + reconstituted analysis/plotting
+layer, with the §7 column map + 7C GPPrediction deltas applied); paper scripts ported (Tier 1/2).
+
+**DECISION 2026-07-02: do B before A** — validate the figure/plotting port on known-good
+archived data first, THEN regenerate results. Rationale: separates "figures render correctly
+from data" from "emcal regenerates the data," and confirms the plotting scripts before spending
+HPC compute.
+
+### Step B (first) — reproduce figures from the ARCHIVED workspace (no HPC)
+The archived `workspace/*/BO_Results.gz` are pickles of the OLD classes and hold `results_df`
+with OLD column names. So B needs a **load-time compatibility shim**:
+- pickle-path remap: old fully-qualified paths (e.g. `bo_methods_lib.bo_methods_lib.
+  GPBO_Classes_New.BO_Results`, `...Type_1_GP_Emulator`, `...Data`, `...Simulator`) -> the emcal
+  classes (`emcal.results.BOResults`, `emcal.emulators.ObjectiveGP`, `emcal.data.Data`, ...),
+  via a custom `Unpickler.find_class` or `sys.modules` aliases.
+- on-load column rename: apply the §7 28-col map to each loaded `results_df`.
+- FEASIBILITY BY FIGURE TYPE: trajectory/summary figures (objective/parameter trajectories,
+  bar charts, line plots) read only `results_df` -> pure pandas, easiest; parity / heat-map
+  figures need the pickled GP-emulator + Simulator + Data objects fully remapped (harder — also
+  requires instance-attribute compatibility, so verify no pickled attribute names changed).
+Then run the ported `paper/` analysis+plotting on the migrated archived data and compare to the
+published figures. Milestone: figure code validated.
+
+### Step A (second) — regenerate KEY results with emcal, re-validate (HPC)
+1. CRC env: `pip install emcal[gpflow,sparsegrid,muller]` into a fresh env (replaces the old
+   CRC-prefixed `gpbo-emul`); add signac + `paper/`.
+2. Repoint signac projects/templates (`submit_job*`) to the new env + `import emcal`.
+3. SMALL slice first (1 CS x 1 method x few runs); compare best-SSE to the archived value.
+   (Low risk — algorithm equivalence already proven byte-identical by golden 9/9; this checks
+   the pipeline on the new env/scale.)
+4. Re-run the CS/method SUBSET needed for the KEY figures (not necessarily the whole study);
+   emcal writes native new-format pickles + new column names (no shim needed here).
+5. Regenerate the key figures from the fresh emcal data -> compare to published AND to Step B.
+   Full validation. (Archived data serves as a numeric cross-check.)
 
 ## Maintenance
 This session (Opus, archive) appends to the ledger each time the emcal session reports a landed
