@@ -100,10 +100,27 @@ of the reproduction pipeline (matches the original plan wording).
   It can stay (zero-churn back-compat) or be deleted with `__init__` pointed at the real
   modules — decide as part of the split (currently kept, per refactor_notes).
 
-## Decisions needed from the user (tomorrow)
+## Decisions — RESOLVED 2026-07-02
 
-1. New repo **name and location** (and remote, if any).
-2. **`paper/` in the new repo, or archive-only?** (Bucket B.)
-3. **Initial version tag** for versioningit (e.g. `v0.1.0`).
-4. Do the deferred **§7 column renames** + **GPPrediction C-part-2** *before* the split
-   (recommended, so the coupling is severed cleanly) or after?
+1. **Repo name/location:** `emcal`, at `~/DowlingLab/emcal` (GitHub `DowlingLab/emcal`).
+   PyPI name `emcal` is **reserved** (placeholder release uploaded).
+2. **Paper code:** **archive-only** — it does NOT go into `emcal`. The signac/HPC sweep,
+   the LS/DFO benchmark builders, the cross-method aggregation, and the figure scripts
+   stay in this `GPBO_Emulators` archive. Consequence: `emcal`'s `analysis.py` is trimmed
+   to **per-run analysis only** (the net-covered methods), which severs the §7 column
+   coupling and makes the renames safe/verifiable.
+3. **Import name:** rename the import package `bo_methods_lib` -> `emcal` during migration
+   (distribution and import name match: `pip install emcal` => `import emcal`).
+4. **Ordering:** finish the refactors **before** cutting `v0.1.0`, and do them **in the
+   `emcal` repo** (post-migration), gated by the ported golden + net. Initial tag `v0.1.0`.
+
+### Resulting execution order
+- **7A (migration, new session):** copy Bucket A into `emcal`; rename import
+  `bo_methods_lib`->`emcal` everywhere; port devtools + baselines; wire versioningit + CI;
+  verify **parity** (install, 79 tests, golden 9/9, net 8/8, wheel builds). No trim, no
+  renames, no mutation-removal, NO release yet.
+- **7B (in emcal, gated):** trim `analysis.py` to per-run only (drop `All_CS_Analysis`,
+  `LS_Analysis`, `Deriv_Free_Anlys` and the multi-job `General_Analysis` methods — they are
+  archive-only); then the §7 column renames via the boundary map.
+- **7C (in emcal, gated):** GPPrediction C-part-2 (end internal mutation).
+- **Release:** tag `v0.1.0`, publish over the placeholder (Trusted Publishing).
