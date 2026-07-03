@@ -196,15 +196,16 @@ of a later one, so sequential quoted-literal replace `"Old"`->`"new"` is safe):
   Total Run Time->total_time   Time/Iter->time_per_iter   Best Error->best_error
   Opt Acq->acq_value   BO Method->method   BO Iter->bo_iter   Max Evals->max_evals
   Termination->termination_reason
-  [NEW, not in the original §7 approval:] Run Number->run_number  CS Name->cs_name
+  [NEW, USER-APPROVED 2026-07-02:] Run Number->run_number  CS Name->cs_name
   CS Name Val->cs_name_val   EP Method Val->ep_method_val   Job ID->job_id
 Mechanic: full literal replacement (small universe, strongly gated) over driver/analysis/
 plotting + capture_baseline*.py (the primary-metric read "Min Obj Act Cum"->"best_sse_actual"
 so golden re-reads correctly). Then regenerate the net golden (column-SET entries change to
 snake_case; all nansum VALUES must stay identical) and confirm golden 9/9 unchanged.
-OUT OF SCOPE (do NOT rename): the BOResults `configuration`/summary dict keys (e.g.
-"Retrain GP", "Number of Parameters", "Initial Kernel"), MethodName display names
-("Log Conventional", "Monte Carlo"...), and assertion strings — none are results_df columns.
+OUT OF SCOPE (USER-CONFIRMED 2026-07-02, do NOT rename): the BOResults
+`configuration`/summary dict keys (e.g. "Retrain GP", "Number of Parameters",
+"Initial Kernel") — deferred to a later small pass / 0.2.0; MethodName display names
+("Log Conventional", "Monte Carlo"...); and assertion strings — none are results_df columns.
 
 ### Coordination note — CRC reproduction needs the REMOVEd analysis/plotting layer
 The code deleted from emcal in 7B (the `*_all_methods` plots, `LS_Analysis` benchmark,
