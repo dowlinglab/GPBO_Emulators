@@ -114,11 +114,32 @@ of the reproduction pipeline (matches the original plan wording).
 4. **Ordering:** finish the refactors **before** cutting `v0.1.0`, and do them **in the
    `emcal` repo** (post-migration), gated by the ported golden + net. Initial tag `v0.1.0`.
 
+### Two-repo working model (agreed 2026-07-02)
+- **`emcal` (~/DowlingLab/emcal, GitHub DowlingLab/emcal)** is now the **living package and
+  source of truth for the library code.** Refactors, tests, gates, releases happen here.
+  Driven by a separate Claude Code session (Sonnet 5) that does the coding.
+- **`GPBO_Emulators` (this repo)** is the **archive + paper-reproduction pipeline + plan of
+  record.** This session (Opus 4.8) is the **architect/driver**: holds the plan
+  (`PHASE7_SPLIT.md`, `refactor_notes.md`, `naming_review.md`), writes the prompts for the
+  emcal session, and **reviews its output** (can read ~/DowlingLab/emcal directly, not just
+  pasted logs). The frozen `bo_methods_lib` here is the reference the golden/net baselines
+  were captured against; once emcal diverges (trim, renames), emcal's ported gates are the
+  live ones and this tree is history.
+- **CRC reproduction (later):** the archive's paper scripts (`make_*.py`, `init_*.py`,
+  signac projects) currently `import bo_methods_lib`. To verify the paper reproduces with
+  the new package, they must be repointed to `import emcal` (pip-installed) and re-run on
+  the cluster. That is a future archive-side task this session will drive.
+
 ### Resulting execution order
-- **7A (migration, new session):** copy Bucket A into `emcal`; rename import
-  `bo_methods_lib`->`emcal` everywhere; port devtools + baselines; wire versioningit + CI;
-  verify **parity** (install, 79 tests, golden 9/9, net 8/8, wheel builds). No trim, no
-  renames, no mutation-removal, NO release yet.
+- **7A (migration) — DONE (emcal commit `5cece1e`).** Bucket A copied; import renamed
+  `bo_methods_lib`->`emcal`; devtools + baselines ported; versioningit + CI wired. Parity
+  verified: 79 tests, golden 9/9, net 8/8, wheel builds + `twine check` pass. No trim/
+  renames/mutation-removal/release. (Flag: emcal adopted **BSD-3-Clause, Dowling-only** for
+  LICENSE + pyproject authors, diverging from the source's MIT / Carlozo-Wang-Dowling —
+  confirm this is intended before release; Carlozo authored the original code.)
+  **GUARD GAP found for 7B:** `plotting.py` does `from .analysis import *` and
+  `isinstance`-checks `All_CS_Analysis`/`LS_Analysis`, and has NO net/test coverage — so the
+  trim must add a plotting smoke check to the net BEFORE removing those classes.
 - **7B (in emcal, gated):** trim `analysis.py` to per-run only (drop `All_CS_Analysis`,
   `LS_Analysis`, `Deriv_Free_Anlys` and the multi-job `General_Analysis` methods — they are
   archive-only); then the §7 column renames via the boundary map.
