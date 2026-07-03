@@ -180,7 +180,16 @@ make_dir_name_from_criteria), zero REMOVE-set references. Gates: golden 9/9, net
 (objective_trajectories flipped ok=False->real fingerprint as intended, all else identical),
 73 fast tests. pygad dropped from the `analysis` extra.
 
-### 7B-2 column renames — READY (complete map, unblocked by the trim)
+### 7B-2 column renames — DONE (emcal `dee39e0`), verified
+All 28 columns renamed 1:1; independently confirmed the net golden columns == the snake_case
+RHS below and zero old column literals survive in core src. Gates: golden 9/9 (primary metric
+read via capture `best_sse_actual` works), net 11/11 (single column-name-only diff, nansum
+107844.283452 byte-identical), full pytest 79/79. Sonnet also fixed 3 stragglers the grep
+surfaced beyond the 106: `probe_flakiness.py`, `test_end_to_end.py` (2 — would have failed the
+pytest gate), and 8 across `examples/*.py`. Config-dict keys / method display names / assert
+strings correctly left alone.
+
+### 7B-2 column renames — map (for reference)
 Authoritative results_df column set = the 28 columns `get_run_dataframe` produces (recorded
 in the net golden). Post-trim there is exactly ONE dataframe owning these names (results_df);
 the LS/DFO/All_CS dataframes that shared them are gone, so the rename is now safe + gated.
