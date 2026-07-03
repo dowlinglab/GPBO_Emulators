@@ -158,6 +158,20 @@ of the reproduction pipeline (matches the original plan wording).
   locals. (5) leave Data's gp_mean/.../acq ATTRIBUTES (do NOT remove from ctor — gp_parity_data
   still attaches predictions to its OUTPUT Data, which is legitimate output, not the removed
   compute-handoff antipattern; the net's parity fingerprint stays stable).
+  **7C-a DONE (emcal, 3 commits): guard (net 13, method 1+6 fixtures) + predict_sse threaded +
+  expected_improvement threaded — all additive, golden 9/9 byte-identical, zero writes removed.**
+  **7C-b design (destructive, verified):** `__opt_with_scipy` returns `best_class =
+  self.__min_obj_class` (driver.py:409/417) which is aliased `gp_emulator.cand_data`; it smuggles
+  BOTH `.acq` AND the `.gp_mean`/`.gp_covar` that `predict()` mutated in `__scipy_fxn`, consumed
+  by the EI at driver ~916 (the one still-unthreaded site). So companion-tracking needs TWO
+  companions set together at each `self.__min_obj_class = self.gp_emulator.cand_data`:
+  `self.__min_obj_val` (the obj scalar; replaces `.acq` reads at 408/526/529/533/543 + write 572)
+  and `self.__min_obj_prediction` (snapshot of that callback's `cand_pred` GPPrediction — fresh
+  per predict(), so a stable snapshot). `__opt_with_scipy` returns `(best_val, best_class,
+  best_prediction)`; `__run_bo_iter` passes `gp_prediction=best_prediction` to the ~916 EI.
+  Sub-steps: b.1 companion tracking + thread the ~916 site; b.2 gp_heat_map_data body rewrite
+  (thread locals, drop end-of-fn Data re-reads W9-W11); b.3 make predict_sse/EI compute internally
+  when prediction=None + remove writes W1-W6/W8 + acq->__min_obj_val. Each golden+net gated.
 - **Release:** tag `v0.1.0`, publish over the placeholder (Trusted Publishing).
 
 ### 7B approved boundary (map+guard done: emcal commits `31184f4` net guard, `ca23f72` license)
