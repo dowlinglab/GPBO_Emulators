@@ -1,0 +1,69 @@
+# Phase 8 — emcal quality hardening (audit → tests → cleanup → docs)
+
+Inserted before paper reproduction (now **Phase 9**). Goal: make emcal genuinely
+maintainable — no duplicate code, no convention-violating names, no needless complexity;
+NumPy-style docstrings + inline comments throughout; and real unit-test coverage that stands
+on its own rather than leaning on the golden/net regression gates. Doing this before Phase 9
+makes the paper port + figure reproduction far easier (well-documented, well-tested API).
+
+All work happens in the `emcal` repo (Sonnet executes; this Opus/archive session architects +
+reviews), gated by golden + net + the growing unit suite. Same map-and-propose → review →
+execute-gated rhythm we used for the trim.
+
+## Grounded findings (measured 2026-07-02, emcal post-`dee39e0`)
+- **Unit-test coverage baseline: 32%** (fast tests only, `--cov=emcal`). Already-solid pure
+  modules: data 97%, results 96%, config 95%, case_studies 93%, methods 100%, enums 89%,
+  simulator 74%, exploration 73%. Near-zero (GP/analysis-heavy): **analysis 0%, plotting 0%,
+  gpflow_backend 0%, emulators 9%, driver 9%, acquisition 10%, diagnostics 53%.**
+- **Bloat hotspots (lines):** emulators 1948, analysis 1456, driver 1430, case_studies 1226,
+  plotting 1103, acquisition 906.
+- **Primary dedup target — emulators.py:** `ObjectiveGP` and `EmulatorGP` duplicate ~9 method
+  pairs (`predict_sse`, `featurize_data`, `expected_improvement`, `calc_best_error`,
+  `append_training_point`, `split_train_test`, `get_dim_gp_data`, `__eval_gp_sse_var`,
+  `__eval_gp_ei`). Known LSP/duplication issue (refactor_notes "current design problems").
+- **Other dup:** `__vector_to_1D_array` defined in BOTH data.py and simulator.py -> one shared helper.
+- **Naming:** largely clean already (the big PEP8 renames are done). Remaining mixed-case are
+  domain acronyms (`2D`, `BOD`, `Muller`, `1D`) — audit against `naming_review.md`; expect few
+  real violations.
+
+## Proposed sub-phase sequence (RECOMMENDED ordering — see decisions)
+Reorders the stated (audit, docs, tests) to **audit → tests → cleanup → docs**, because:
+(i) cleanup/dedup is behavior-risky and needs fine-grained tests as a net BEFORE it (golden/net
+are coarse, whole-path); (ii) docs should describe the FINAL cleaned code, not transient forms.
+
+- **8.1 Audit (read-only report, map-and-propose).** Inventory: the emulator dup pairs + a
+  proposed shared-base design; other dups; naming violations vs naming_review.md; complexity/
+  bloat + dead-code hotspots; and a test-gap/coverage plan. No code changes; stop for review.
+- **8.2 Build the unit-test net (to the coverage target).** Key lever: introduce a deterministic
+  **FakeGPBackend** (the `gp_backend` ABC from Phase 2c makes this clean) returning canned
+  mean/var, so emulator + driver ORCHESTRATION logic can be unit-tested fast WITHOUT gpflow.
+  Also: pull the signac-free analysis/plotting per-run coverage into pytest via `JobContext`
+  fixtures (currently only exercised by the devtools net -> 0% in pytest); unit-test the
+  acquisition EI math on synthetic arrays; fill exploration/simulator/diagnostics gaps. Gate:
+  target coverage met AND golden/net still green.
+- **8.3 Cleanup (gated by 8.2 + golden + net).** Execute the audit's fixes: **fold in 7C**
+  (end predict->Data mutation — it lives in the same emulator code the dedup touches, so do it
+  under the test net rather than twice); dedup the emulator Type1/2 pairs into a shared base;
+  extract the shared `__vector_to_1D_array`; targeted simplification of complexity hotspots;
+  naming fixes. Each landed as a small gated commit.
+- **8.4 Docs (last, on final code).** NumPy-style docstrings for every public class/function +
+  inline comments on non-obvious logic, across the cleaned modules. (Many already have docstrings
+  — audit for completeness/style consistency, don't churn good ones.)
+
+## Coverage target
+Proposed: **~80% line coverage from the fast (non-slow) suite.** Realistic because analysis/
+plotting/acquisition + emulator/driver orchestration become unit-testable (via JobContext
+fixtures + the FakeGPBackend). Genuinely integration-only paths — `gpflow_backend.py` (the real
+GP adapter) and the full GP-training loop — stay covered by the slow tests + golden, and are
+explicitly excluded from the unit-coverage target rather than faked into a false green.
+
+## Open decisions (for the user)
+1. **Ordering:** recommended audit→tests→cleanup→docs (docs last, tests before cleanup) vs the
+   stated audit→docs→tests.
+2. **7C:** fold into 8.3 cleanup (recommended — emulators is 9% unit-covered; build the net
+   first) vs finish 7C standalone now under the current coarse gates.
+3. **Cleanup aggressiveness:** conservative (dedup + dead code + naming + 7C, NO structural
+   surgery) vs also tackle the **driver god-class decomposition** (~1430 lines, 8+
+   responsibilities -> AcquisitionOptimizer / ResultStore / data-prep collaborators; high
+   value, high risk/effort — refactor_notes flagged it, partially started via build_gp_emulator).
+4. **Coverage target** number (default ~80%).

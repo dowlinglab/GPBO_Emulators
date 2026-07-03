@@ -92,9 +92,10 @@ paper code uses old member NAMES).
 | 7C GPPrediction (end mutation) | pending | reconstituted `gp_parity`/`gp_heat_map`-style methods that call predict/predict_sse must read the returned GPPrediction (mean/variance) instead of Data mutation |
 | shim removal (simulator_helper_test_fxns/get_cs_class_from_val) | future | switch paper to make_case_study_simulator/get_case_study |
 
-## Phase 8 — Paper reproduction execution plan
+## Phase 9 — Paper reproduction execution plan
 (NOTE: not in the original Phases 0-7 plan, which ended at Phase 7 = clean-slate repo +
-package verification. This is the added validation goal.)
+package verification. Phase 8 is emcal quality hardening (see PHASE8_HARDENING.md); this
+(Phase 9) is the final validation goal.)
 
 Prereqs: `paper/` layer built (scaffolding repointed to emcal + reconstituted analysis/plotting
 layer, with the §7 column map + 7C GPPrediction deltas applied); paper scripts ported (Tier 1/2).
