@@ -144,7 +144,20 @@ of the reproduction pipeline (matches the original plan wording).
 - **7B (in emcal, gated):** trim `analysis.py` to per-run only (drop `All_CS_Analysis`,
   `LS_Analysis`, `Deriv_Free_Anlys` and the multi-job `General_Analysis` methods — they are
   archive-only); then the §7 column renames via the boundary map.
-- **7C (in emcal, gated):** GPPrediction C-part-2 (end internal mutation).
+- **7C (in emcal, gated):** GPPrediction C-part-2 (end internal mutation). PLAN REVIEWED +
+  APPROVED 2026-07-02. Verified vs source: `__eval_gp_mean_var` uses `full_cov=True`
+  (emulators.py:635) so covariance is ALWAYS computed (threading `.covariance` needs no
+  recompute); `calc_best_error` reads only `train_data.*` (independent of the writes).
+  Staged additive-first: (1) GUARD — add gp_heat_map_data net fixtures for method 1
+  (ObjectiveGP-EI branch) + method 6 MC (SG/MC per-point loop) — currently ZERO coverage
+  (fixture is always method 7); use m1+m6 NOT m5 (avoid Tasmanian). (2) thread `prediction=`
+  into predict_sse (fallback to Data read while transitional). (3) thread `gp_prediction=` into
+  expected_improvement. STOP for review. Then destructive: (4) remove the W1-W6/W8/W10 writes,
+  make predict_sse COMPUTE internally when prediction=None (not read Data, not raise),
+  `__min_obj_class.acq` -> companion scalar `__min_obj_val`, rewrite gp_heat_map_data to thread
+  locals. (5) leave Data's gp_mean/.../acq ATTRIBUTES (do NOT remove from ctor — gp_parity_data
+  still attaches predictions to its OUTPUT Data, which is legitimate output, not the removed
+  compute-handoff antipattern; the net's parity fingerprint stays stable).
 - **Release:** tag `v0.1.0`, publish over the placeholder (Trusted Publishing).
 
 ### 7B approved boundary (map+guard done: emcal commits `31184f4` net guard, `ca23f72` license)
