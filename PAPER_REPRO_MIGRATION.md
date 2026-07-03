@@ -24,11 +24,36 @@ reconstitution of the analysis/figure layer that `emcal` deleted.
    `get_df_all_jobs`/`get_best_all_runs`/`get_best_data`/`get_median_data`/`get_mean_data`/
    `get_jobs_from_criteria`/`sort_by_meth`/`__calc_l2_norm`/`__get_job_list`). Implement them as
    subclasses of emcal's (trimmed) `General_Analysis`/`Plotters`, re-adding the removed methods.
-3. **KEY: reconstitute from `emcal`'s PRE-TRIM commit, not the ancient archive version.** The
-   commit just before the trim (parent of emcal `c907620`) already has these classes ported to
-   the NEW emcal API (renamed classes/methods). So `paper/` only needs the DELTAS that land
-   AFTER that point (the §7 column rename, GPPrediction) applied on top — far less work than
-   porting the original pre-refactor code.
+3. **KEY: reconstitute from `emcal`'s PRE-TRIM commit, not the ancient archive version.**
+   VERIFIED 2026-07-02: emcal commit **`31184f4`** (parent of the trim `c907620`) has all three
+   removed classes (`All_CS_Analysis`/`LS_Analysis`/`Deriv_Free_Anlys`) already on the NEW API
+   (16 new-API symbol refs, 0 old-API refs). So the paper-layer seed is literally
+   `git show 31184f4:src/emcal/analysis.py` and `:src/emcal/plotting.py` — and `paper/` only
+   needs the DELTAS landing AFTER that point (§7 columns, GPPrediction) applied on top. Far less
+   work than porting the original pre-refactor code.
+
+## Per-script port scope (checklist)
+Two tiers. `(none)` scripts touch no package symbols (pure signac scaffolding).
+
+**Tier 1 — sweep engine (produces the results): renames + import switch ONLY, no removed layer.**
+Highest reproduction priority — these generate the data the figures analyze.
+| script | needs |
+|---|---|
+| `GPBO_rand/project_gpborand.py` | Exploration_Bias→ExplorationBias, GPBO_Methods→GPBOMethod, GPBO_Driver→GPBODriver, CaseStudyParameters→BOConfig, run_bo_restarts→run; shims OK (simulator_helper_test_fxns/get_cs_class_from_val); Data OK; import→emcal |
+| `GPBO_nonoise/project_gpbononoise.py` | same as above |
+| `make_muly0_hist.py` | GPBO_Methods→GPBOMethod; shim+Simulator+Data OK; import→emcal |
+| `init_gpborand.py`, `init_gpbo_nonoise.py`, `GPBO_rand/delete_jobs.py` | no package symbols — likely just runnable as-is (verify) |
+
+**Tier 2 — figures/benchmarks: need the reconstituted `paper/` layer + renames + §7 columns.**
+| script | removed-layer deps to reconstitute |
+|---|---|
+| `make_full_results.py` | All_CS_Analysis + All_CS_Plotter + General_Analysis/Plotters multi-job methods (biggest) |
+| `make_bar_charts.py` | All_CS_Analysis + All_CS_Plotter |
+| `make_least_squares_data.py` | LS_Analysis (the LS/DFO benchmark builder) |
+| `make_1obj_hms.py` | LS_Analysis + trimmed General_Analysis/Plotters methods |
+| `make_1meth_hms.py`, `make_line_plots.py` | trimmed General_Analysis/Plotters multi-job methods |
+| `make_cond_num_data.py` | open_file_helper→load_gz + trimmed General_Analysis/Plotters |
+| `make_movies_from_hms.py` | trimmed General_Analysis methods (light) |
 
 ## Symbol migration map (what the paper scripts must change)
 | Old symbol (paper uses) | # uses | emcal action |
