@@ -152,9 +152,14 @@ UNCHANGED (real-GP regression gate intact); full pytest 184. 178 fast / 6 slow n
   fixes). Track here so it isn't lost in the emcal-side task list.
 
 ## 8.3 sub-step plan (each golden+net gated, protected by the 88% fast net)
-- **8.3-a (low-risk cleanup):** dead code (dead write driver.py:597; ~25 unused imports;
-  commented-out blocks; unused params/attrs from audit §3.4-3.6) + extract
-  `_utils.vector_to_1D_array` (byte-identical dup, 8 call sites) + fix the NumPy deprecations.
+- **8.3-a (low-risk cleanup): DONE (emcal a57fde3/8e131c6/6f7a375/e042f18), verified.** Dead
+  code removed (dead write, ~25 unused imports, 10 commented blocks, contained unused
+  params/attrs); `_utils.vector_to_1D_array` extracted (dups gone from data.py+simulator.py);
+  7 NumPy ndim->scalar deprecations fixed (bit-identical; warnings ~7500->71); plot_gp_fit
+  flat-surface crash fixed (root cause: 1e-14 absolute nudge below float64 precision at
+  magnitude ~337 — now magnitude-relative) + 5 regression tests. Fast-suite 88% held (stmts
+  3316->3265), golden 9/9 byte-identical + net 13/13 after every commit. (Pre-existing GP-train
+  flakiness in test_evaluate_gp_well_trained[3] confirmed via A/B, not a regression.)
 - **8.3-b (emulator dedup, structural):** Template Method (7 hooks on GPEmulator) + `blockwise_sse`
   helper (SSE-reshape math dup'd 3x). Protected by emulators tests (92%) + golden.
 - **8.3-c (driver decomposition, riskiest):** AcquisitionOptimizer + ResultsRowBuilder per audit
