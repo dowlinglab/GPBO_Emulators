@@ -160,8 +160,14 @@ UNCHANGED (real-GP regression gate intact); full pytest 184. 178 fast / 6 slow n
   magnitude ~337 — now magnitude-relative) + 5 regression tests. Fast-suite 88% held (stmts
   3316->3265), golden 9/9 byte-identical + net 13/13 after every commit. (Pre-existing GP-train
   flakiness in test_evaluate_gp_well_trained[3] confirmed via A/B, not a regression.)
-- **8.3-b (emulator dedup, structural):** Template Method (7 hooks on GPEmulator) + `blockwise_sse`
-  helper (SSE-reshape math dup'd 3x). Protected by emulators tests (92%) + golden.
+- **8.3-b (emulator dedup, structural): DONE (emcal, 7 hook commits), verified.** 7 hooks
+  hoisted to GPEmulator (_resolve_target, append_training_point/_extend_train_data_arrays,
+  get_dim_gp_data/_gp_input_dim, featurize_data stub, split_train_test/_select_train_test_rows,
+  predict_sse+expected_improvement/_sse_from_prediction+_compute_ei) + blockwise_sse in _utils
+  (shared by EmulatorGP._sse_from_prediction/calc_best_error + Simulator.to_sse_data). Each
+  hoisted method now defined ONCE on base (verified). emulators.py 1908->1747 (-161). Golden
+  9/9 BYTE-IDENTICAL after every hook, net 13/13, fast 183/88% (emulators 92%). calc_best_error
+  (#6) left overridden as genuinely divergent, per plan.
 - **8.3-c (driver decomposition, riskiest):** AcquisitionOptimizer + ResultsRowBuilder per audit
   §3.8; honor the 5 risk-ranked seams (never cache gp_emulator; pass rng explicitly; keep
   gpbo_res on driver). Protected by driver tests (85%) + golden.
