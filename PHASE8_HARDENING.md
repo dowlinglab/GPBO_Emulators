@@ -22,6 +22,10 @@ execute-gated rhythm we used for the trim.
   `append_training_point`, `split_train_test`, `get_dim_gp_data`, `__eval_gp_sse_var`,
   `__eval_gp_ei`). Known LSP/duplication issue (refactor_notes "current design problems").
 - **Other dup:** `__vector_to_1D_array` defined in BOTH data.py and simulator.py -> one shared helper.
+- **Known dead code (from 7C):** `self.__min_obj_class.acq = obj` (driver.py ~597) is now a dead
+  write — all readers moved to the `__min_obj_val` companion. 8.1 audit should confirm + remove.
+  (7C completed 2026-07-02: predict/predict_sse/expected_improvement are now pure — no Data
+  mutation on the compute path; emulators.py is ready for the Type1/2 dedup.)
 - **Naming:** largely clean already (the big PEP8 renames are done). Remaining mixed-case are
   domain acronyms (`2D`, `BOD`, `Muller`, `1D`) — audit against `naming_review.md`; expect few
   real violations.

@@ -172,6 +172,10 @@ of the reproduction pipeline (matches the original plan wording).
   Sub-steps: b.1 companion tracking + thread the ~916 site; b.2 gp_heat_map_data body rewrite
   (thread locals, drop end-of-fn Data re-reads W9-W11); b.3 make predict_sse/EI compute internally
   when prediction=None + remove writes W1-W6/W8 + acq->__min_obj_val. Each golden+net gated.
+  **7C-b DONE (emcal 771717c/2aa6022/82d17e8): compute path is now pure (no Data mutation in
+  predict/predict_sse/EI); companions __min_obj_val + __min_obj_prediction in place; gp_parity
+  attaches from GPPrediction to its output; golden 9/9 byte-identical, net 13/13, full pytest
+  79/79. data.py constructor untouched. Dead write __min_obj_class.acq=obj left for 8.1 audit.**
 - **Release:** tag `v0.1.0`, publish over the placeholder (Trusted Publishing).
 
 ### 7B approved boundary (map+guard done: emcal commits `31184f4` net guard, `ca23f72` license)

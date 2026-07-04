@@ -89,7 +89,7 @@ paper code uses old member NAMES).
 | CalibrationProblem + shims | yes | shims keep paper working; optional later switch |
 | 7B trim (removed analysis/plotting layer) | yes (emcal c907620) | reconstitute removed layer in `paper/` from emcal pre-trim commit |
 | **7B-2 §7 column renames** | DONE (emcal dee39e0) | REQUIRED for the paper layer: emcal's driver now emits results_df with the 28 snake_case names, so the reconstituted `paper/` analysis+figure code MUST read the new names. Since the paper-layer seed (31184f4) predates this rename, apply the SAME 28-col map (PHASE7_SPLIT.md) to the reconstituted layer. Biggest figure-code touch. Note the shift also hit examples/ + tests/ + probe_flakiness — the paper scripts read the same columns and will need it too. |
-| 7C GPPrediction (end mutation) | pending | reconstituted `gp_parity`/`gp_heat_map`-style methods that call predict/predict_sse must read the returned GPPrediction (mean/variance) instead of Data mutation |
+| 7C GPPrediction (end mutation) | DONE (emcal 771717c/2aa6022/82d17e8) | predict/predict_sse/expected_improvement no longer mutate Data — they RETURN GPPrediction/ei and compute internally when none is passed. The reconstituted `paper/` layer must: read RETURN values (GPPrediction.mean/.variance/.covariance, ei) not Data fields; have its gp_parity-style method attach predictions to its OUTPUT Data from the GPPrediction; keep the whole GPPrediction (don't tuple-unpack) wherever covariance is needed later. Paper-layer seed 31184f4 predates 7C, so apply this threading to the reconstituted layer too. |
 | shim removal (simulator_helper_test_fxns/get_cs_class_from_val) | future | switch paper to make_case_study_simulator/get_case_study |
 
 ## Phase 9 — Paper reproduction execution plan
