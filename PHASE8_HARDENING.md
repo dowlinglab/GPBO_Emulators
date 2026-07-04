@@ -116,3 +116,19 @@ fix as the OPENING of 8.2, each with a pinning unit test (golden+net gated).
   (the last two are statepoint keys read as sp_data["w_noise"]/["get_y_sse"]); the
   lenscl/outputscl/tau backend-API family; anything in the MethodName/enum public surface.
   Treat these like the §7 columns were: do them WITH the paper port, validated on a live run.
+  DECISIONS CONFIRMED by user 2026-07-04: fix all confirmed latent bugs up front with pinning
+  tests (incl. the behavior-changing enums validation); naming = internal-only in 8.3, coupled
+  deferred to Phase 9.
+
+## 8.2-a DONE (emcal, 5 commits 53aadd8/0ea7f54/6d19cf8/160fe23/69c9bd0) — reviewed
+Bugs fixed with tests (warnings import, enums unreachable validation, dead sorted_dict/dirname/
+eigvecs) + the plot_gp_fit single-z_choice/save-path bug. No-infra coverage wins landed:
+acquisition 10->98%, diagnostics 53->80/99%, exploration 73->100%, enums ->100%. Gates: golden
+9/9, net 13/13, pytest 140 passed.
+**COVERAGE REALITY (verified in emcal):** full-suite 89% BUT **fast-suite ('not slow') = 43%**
+(target is fast-suite ~80%). analysis/plotting fast-cov is still 14%/8% because 8.2-a's fixtures
+train REAL GPs (slow-marked); emulators/driver still 10%/9% fast. So 8.2-b's FakeGPBackend must:
+(a) cover emulators + driver orchestration in the FAST suite, AND (b) rebuild the analysis/
+plotting JobContext pytest fixture on FakeGPBackend so those tests move slow->fast (the devtools
+net keeps the REAL-GP numerical regression; the pytest tests assert structure/shape/no-crash, so
+canned values are fine). Estimate: that closes ~1300 missed statements -> fast-suite ~80-83%.
