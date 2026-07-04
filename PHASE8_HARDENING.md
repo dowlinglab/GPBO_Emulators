@@ -132,3 +132,34 @@ train REAL GPs (slow-marked); emulators/driver still 10%/9% fast. So 8.2-b's Fak
 plotting JobContext pytest fixture on FakeGPBackend so those tests move slow->fast (the devtools
 net keeps the REAL-GP numerical regression; the pytest tests assert structure/shape/no-crash, so
 canned values are fine). Estimate: that closes ~1300 missed statements -> fast-suite ~80-83%.
+
+## 8.2-b DONE (emcal, 5 commits c93eb93/8076ff8/aa61b3c/c217753 + report) — reviewed, 8.2 COMPLETE
+FakeGPBackend (tests/unit/_fakes.py, test-only; 7-method ABC, opaque model/posterior, canned
+mean + diagonal-SPD covar, records calls) injected via a new `backend=None` kwarg threaded
+GPEmulator->ObjectiveGP/EmulatorGP->build_gp_emulator->GPBODriver, appended after positional
+params so NO prod call site changed (golden 9/9 confirms). **Fast-suite coverage VERIFIED in
+emcal: 43% -> 88%** (emulators 15->92, driver 9->85, analysis 14->81, plotting 8->83; gpflow_backend
+33% integration-only floor). Non-mutation locked in: test_emulators.py:145-239 assert
+Data.gp_mean/gp_var/gp_covar/sse/sse_var/acq stay None after predict/predict_sse/EI. Net 13/13
+UNCHANGED (real-GP regression gate intact); full pytest 184. 178 fast / 6 slow now.
+
+### Extra findings to fold into 8.3
+- **NumPy deprecation debt (forward-compat bug):** `ndim>0 -> scalar` DeprecationWarnings at
+  emulators.py:307/651/1571 and driver.py:953/954/1000/1019 — will ERROR in a future NumPy.
+  Fix in 8.3-a (extract scalars explicitly; golden must stay byte-identical).
+- **plot_gp_fit near-flat-surface crash** — new latent bug the emcal session spawned as a
+  follow-up task; fold into the 8.3 dead-code/bug pass (or fix alongside the other plot_gp_fit
+  fixes). Track here so it isn't lost in the emcal-side task list.
+
+## 8.3 sub-step plan (each golden+net gated, protected by the 88% fast net)
+- **8.3-a (low-risk cleanup):** dead code (dead write driver.py:597; ~25 unused imports;
+  commented-out blocks; unused params/attrs from audit §3.4-3.6) + extract
+  `_utils.vector_to_1D_array` (byte-identical dup, 8 call sites) + fix the NumPy deprecations.
+- **8.3-b (emulator dedup, structural):** Template Method (7 hooks on GPEmulator) + `blockwise_sse`
+  helper (SSE-reshape math dup'd 3x). Protected by emulators tests (92%) + golden.
+- **8.3-c (driver decomposition, riskiest):** AcquisitionOptimizer + ResultsRowBuilder per audit
+  §3.8; honor the 5 risk-ranked seams (never cache gp_emulator; pass rng explicitly; keep
+  gpbo_res on driver). Protected by driver tests (85%) + golden.
+- **8.3-d (naming, internal-only SAFE set):** camelCase, misspellings, "Aquisition" label, stale
+  docstrings, class-name oddities — on the final post-refactor structure. Coupled names DEFERRED.
+- **8.4 docs** last.
