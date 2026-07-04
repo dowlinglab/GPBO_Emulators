@@ -183,6 +183,27 @@ UNCHANGED (real-GP regression gate intact); full pytest 184. 178 fast / 6 slow n
   (3) seam #2: thread the SAME rng_set Generator (preserve call order -> golden byte-identical);
   (4) verify the checkpoint/resume path (run(job=...) is golden-UNCOVERED) still pickles + works
   with the new acq_optimizer attr + gp_emulator property, or flag it for Phase 9.
-- **8.3-d (naming, internal-only SAFE set):** camelCase, misspellings, "Aquisition" label, stale
-  docstrings, class-name oddities — on the final post-refactor structure. Coupled names DEFERRED.
-- **8.4 docs** last.
+- **8.3-c (driver decomposition): DONE (emcal 1664310/909bdfd/b6e612c/b7f7bf5), verified.**
+  driver.py 1480->1160 (-320); new acquisition_optimizer.py (513, 96% fast). Seam #1: gp_emulator
+  @property setter re-syncs+identity-asserts on every assignment (verified via a real crash/resume
+  test). Seam #2: same rng_set Generator threaded explicitly (golden byte-identical). Seam #3:
+  min_obj_* moved fully to AcquisitionOptimizer (0 on driver), 3 test assertions retargeted (no
+  mirror). Seams #4/#5 preserved. Resume/pickle path verified (golden-uncovered) via forced
+  mid-run crash + fresh-driver resume. golden 9/9, net 13, fast 184/88%.
+
+- **8.3-d + 8.4 (naming + docs) — SCOPE CORRECTED 2026-07-04.** Applying the user's "internal-only,
+  defer coupled" decision precisely reveals the truly-safe set is NARROWER than the audit's ~50:
+  besides config-fields/statepoint-keys/backend-API, also DEFER to Phase 9 anything **pickled or
+  paper-imported**, because Phase 9 Step B reads ARCHIVED .gz pickles and the paper scripts import
+  these names:
+  - DEFER: public class names imported by paper scripts (`General_Analysis`, `Plotters`, `CSMuller`);
+    PICKLED instance attributes (emulators `scalerX`/`scalerY`, `ExpectedImprovement.be_theta`,
+    results.py `simulator_class`/`exp_data_class`/`list_gp_emulator_class` — renaming misaligns the
+    archived-pickle __dict__ and grows the Step-B shim). These join the Phase-9 coupled bucket.
+  - SAFE now (fold into the 8.4 docs pass — no standalone 8.3-d): LOCAL variables (`l`, `xP`,
+    `ci_l/ci_u`, `fileObj1/2`, `MSE_*` locals, `ei_temp`), private non-persisted helpers, the
+    user-facing `"Aquisition Function"` label typo, and stale/incorrect DOCSTRINGS (save_path_to,
+    gp_model, e_inc, gen_meth_x type) — none ripple to API/paper/pickle/statepoint.
+- **8.4 (docs + safe naming) — FINAL Phase-8 step:** NumPy-style docstrings for every public
+  class/function + inline comments on non-obvious logic, done together with the SAFE naming fixes
+  above. Then Phase 8 is complete.
