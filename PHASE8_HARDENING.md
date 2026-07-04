@@ -74,6 +74,45 @@ explicitly excluded from the unit-coverage target rather than faked into a false
    unit target.
 
 ## Overall sequence now
-7C (standalone, now) → **Phase 8**: 8.1 audit → 8.2 unit-test net (~80%, FakeGPBackend +
+7C (standalone, DONE) → **Phase 8**: 8.1 audit (DONE) → 8.2 unit-test net (~80%, FakeGPBackend +
 JobContext fixtures) → 8.3 cleanup (dedup + dead code + naming + driver decomposition) → 8.4
 NumPy docstrings + inline comments → **Phase 9** (paper reproduction).
+
+## 8.1 audit REVIEWED (emcal PHASE8_AUDIT.md, 522 lines) — architect decisions 2026-07-04
+Audit reviewed in full against source. Approved. Key calls:
+
+**Designs approved:**
+- Emulator dedup: the Template Method design (7 hooks on `GPEmulator` + `_resolve_target`,
+  ~150-200 lines up to base) is sound; plus `blockwise_sse(...)` helper (pattern reimplemented
+  3x: emulators.py __eval_gp_sse_var + calc_best_error + simulator.to_sse_data) and
+  `_utils.vector_to_1D_array` (byte-identical in data.py + simulator.py). 8.3, AFTER FakeGPBackend.
+- Driver decomposition: `AcquisitionOptimizer` + `ResultsRowBuilder`; risk-ranked seams accepted
+  — NEVER cache `gp_emulator` (re-sync explicitly; riskiest = silent stale-GP on restart 2+),
+  pass the rng `Generator` explicitly (don't let the optimizer own it), LEAVE
+  `gpbo_res_simple/_GP` on the driver (checkpoint durability). 8.3, AFTER FakeGPBackend.
+
+**8.2 order (from audit §4.6):** quick wins needing NO new infra first —
+(1) acquisition EI math (pure arrays, 223 missed), (2) analysis+plotting via a JobContext pytest
+fixture ported from devtools/verify_analysis.py (943 missed, unlocks both 0% files),
+(5) diagnostics+exploration (88 missed) — gets well up the curve; THEN build FakeGPBackend
+(trivial: the 7-method ABC, opaque model/posterior objects, canned mean/covar) to unlock
+(3) emulators + (4) driver orchestration (880 missed). FakeGPBackend injected via a new
+`backend=` kwarg on `GPEmulator.__init__` defaulting to get_backend("gpflow") — no prod path change.
+
+**Latent bugs found (confirmed):** analysis.py:559 `warnings.warn` with no `import warnings`
+(latent NameError — Phase 9 analysis may hit it); enums.py:42/61/81 three chained-comparison
+bugs (`x in range(1,4) == False`) making the Kernel/GenMethod/EpSchedule validation `raise`
+UNREACHABLE (fixing = behavior change: starts rejecting invalid enum values); dead locals
+analysis.py:227-229 (sorted_dict unused), :406 (dirname), acquisition.py:175 (eigvecs). PLAN:
+fix as the OPENING of 8.2, each with a pinning unit test (golden+net gated).
+
+**Naming — SAFE vs COUPLED split (critical for Phase 9):**
+- SAFE (internal only — fix in 8.3): camelCase locals (scalerX/scalerY, gpKernel, fileObj1/2,
+  xP/lngC/lngR), misspellings (`indeces_to_consider`, user-facing `"Aquisition Function"` label),
+  stale docstrings (save_path_to, gp_model, e_inc, gen_meth_x), `General_Analysis`/`CSMuller`,
+  MSE_*/`__make_BO_results_temp` casing, `_class`-suffixed attrs in results.py, local idx/idc.
+- COUPLED — DEFER to Phase 9 lockstep (renaming breaks paper scripts + signac STATEPOINT KEYS +
+  archived-pickle reproduction): BOConfig fields `retrain_GP`, `DateTime`, `get_y_sse`, `w_noise`
+  (the last two are statepoint keys read as sp_data["w_noise"]/["get_y_sse"]); the
+  lenscl/outputscl/tau backend-API family; anything in the MethodName/enum public surface.
+  Treat these like the §7 columns were: do them WITH the paper port, validated on a live run.
