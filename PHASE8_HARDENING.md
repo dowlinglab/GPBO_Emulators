@@ -171,6 +171,18 @@ UNCHANGED (real-GP regression gate intact); full pytest 184. 178 fast / 6 slow n
 - **8.3-c (driver decomposition, riskiest):** AcquisitionOptimizer + ResultsRowBuilder per audit
   §3.8; honor the 5 risk-ranked seams (never cache gp_emulator; pass rng explicitly; keep
   gpbo_res on driver). Protected by driver tests (85%) + golden.
+  IN PROGRESS (emcal): Step 0 guard (>=2-restart fresh-GP test), Step 1 ResultsRowBuilder +
+  ITERATION_COLUMNS dedup, Step 2 free functions (create_data_instance_from_theta,
+  __get_best_error) — all DONE, golden 9/9 byte-identical. **Step 3 (AcquisitionOptimizer)
+  design REVIEWED + APPROVED 2026-07-04** with refinements: (1) seam #1 solved via a
+  GPBODriver.gp_emulator @property setter that propagates to acq_optimizer + identity-asserts on
+  EVERY assignment (superset of the two re-sync sites — better than originally specced);
+  (2) do NOT mirror min_obj_* back onto the driver — move the scratch to AcquisitionOptimizer and
+  update the 3 identity-assertion lines (test_driver.py:166-168) to target
+  driver.acq_optimizer.min_obj_*; keep thin delegating wrappers for the 4 private scipy methods;
+  (3) seam #2: thread the SAME rng_set Generator (preserve call order -> golden byte-identical);
+  (4) verify the checkpoint/resume path (run(job=...) is golden-UNCOVERED) still pickles + works
+  with the new acq_optimizer attr + gp_emulator property, or flag it for Phase 9.
 - **8.3-d (naming, internal-only SAFE set):** camelCase, misspellings, "Aquisition" label, stale
   docstrings, class-name oddities — on the final post-refactor structure. Coupled names DEFERRED.
 - **8.4 docs** last.
