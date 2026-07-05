@@ -109,8 +109,14 @@ reproduction code, so everything is one consistent scheme. (Regeneration makes t
 one-time archive extraction handles reading the OLD names.)
 
 ### Execution order (refined)
-- **9.0 (emcal):** coupled renames — statepoint keys / config fields / pickled attrs / class
-  names / backend-API family. Needs a sign-off name map first (like the §7 columns). golden+net.
+- **9.0 (emcal):** coupled renames — MAP SIGNED OFF 2026-07-04:
+  retrain_GP->retrain_gp; w_noise->with_noise; get_y_sse->compute_y_sse; DateTime->created_at
+  (BOConfig fields + signac statepoint keys); scalerX/scalerY->scaler_x/scaler_y (pickled emulator
+  attrs); Plotters->Plotter; General_Analysis->RunAnalysis (classes); lenscl/lenscls->lengthscale/
+  lengthscales, outputscl/tau->outputscale (backend-API family); CSMuller DEFERRED (needs
+  CS-hierarchy rework). Apply in emcal in sub-groups, each golden 9/9 byte-identical + net 13
+  gated (these are config/statepoint/attr/class/param renames — no df-column or Data-value change,
+  so net fingerprints stay MATCH; only update the net fixture's statepoint keys + class imports).
 - **9.1 (this repo):** reconstitute the comparison-analysis/figure layer (LS_Analysis,
   All_CS_Analysis, Deriv_Free_Anlys, All_CS_Plotter, plot_*_all_methods, multi-job General_*
   methods) from emcal `31184f4` + deltas (§7 columns + 7C GPPrediction + the 9.0 renames),
