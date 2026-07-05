@@ -204,6 +204,19 @@ UNCHANGED (real-GP regression gate intact); full pytest 184. 178 fast / 6 slow n
     `ci_l/ci_u`, `fileObj1/2`, `MSE_*` locals, `ei_temp`), private non-persisted helpers, the
     user-facing `"Aquisition Function"` label typo, and stale/incorrect DOCSTRINGS (save_path_to,
     gp_model, e_inc, gen_meth_x type) — none ripple to API/paper/pickle/statepoint.
-- **8.4 (docs + safe naming) — FINAL Phase-8 step:** NumPy-style docstrings for every public
-  class/function + inline comments on non-obvious logic, done together with the SAFE naming fixes
-  above. Then Phase 8 is complete.
+- **8.4 (docs + safe naming): DONE (emcal 3c902ce/f58249f/502a2f9/a2d3779), verified.** NumPy
+  docstrings filled/standardized across all modules; 5+ stale docstrings fixed (driver gp_model,
+  exploration e_inc, simulator gen_meth_x/gen_meth_theta type, data.py `ei`->`acq` assert,
+  plotting save_path_to); non-obvious-logic comments (blockwise-SSE math, EI dispatch, BO
+  termination, min_obj tracking, RNG seeding); safe renames ("Aquisition"->"Acquisition" label,
+  local `l`->`l_param`). Coupled names verified UNTOUCHED (General_Analysis/scalerX/w_noise/
+  retrain_GP present). golden 9/9 byte-identical, net 13, fast 184/88%.
+
+## ===== PHASE 8 COMPLETE (2026-07-04) =====
+Full hardening arc done: 8.1 audit -> 8.2 test net (32%->88% fast) -> 8.3 dedup + dead-code +
+GPBODriver decomposition (emulators 1908->1747, driver 1480->1160, +acquisition_optimizer 513) ->
+8.4 docs/comments/safe-naming. Final: 190 tests (184 fast + 6 slow), fast-suite 88%, golden 9/9
+byte-identical + net 13/13 green throughout. Latent bugs fixed along the way (warnings NameError,
+enums unreachable validation, plot_gp_fit flat-surface crash, numpy ndim->scalar deprecations).
+PHASE8_AUDIT.md (emcal root, untracked) is the historical audit record. NEXT: Phase 9 (paper
+reproduction) — see PAPER_REPRO_MIGRATION.md; the deferred coupled renames happen there in lockstep.
