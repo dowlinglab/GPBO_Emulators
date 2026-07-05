@@ -93,7 +93,36 @@ paper code uses old member NAMES).
 | shim removal (simulator_helper_test_fxns/get_cs_class_from_val) | future | switch paper to make_case_study_simulator/get_case_study |
 | Phase 8 hardening (dedup + driver decomposition + docs) | DONE (emcal, Phase 8 complete) | LOW paper impact: PUBLIC signatures preserved (predict_sse/expected_improvement/etc. unchanged; GPBODriver.run unchanged). BUT the paper-layer reconstitution SEED (31184f4) now lags further behind emcal — when building paper/, still reconstitute from 31184f4 then apply the accumulated deltas: §7 columns + 7C GPPrediction (see rows above). Also: the deferred COUPLED renames (General_Analysis/Plotters/CSMuller class names; scalerX/scalerY + results _class-suffix pickled attrs; retrain_GP/w_noise/get_y_sse/DateTime config+statepoint; lenscl/outputscl/tau) are to be done HERE in Phase 9, in lockstep with the paper port + the Step-B pickle/column shim. |
 
-## Phase 9 — Paper reproduction execution plan
+## Phase 9 — CONFIRMED SHAPE (user 2026-07-04)
+Repo split confirmed: **emcal** = core + new API + docs + all 11 case studies as supported
+examples (DONE). **This repo (GPBO_Emulators)** = refactored IN PLACE to rerun the paper analysis
++ regenerate comparison plots, importing emcal; dry-run locally (slow), then CRC via signac
+(expect signac/cluster debugging — user rusty on CRC signac).
+
+Data source = **BOTH**: keep archived `.gz` to TEST figures fast (a one-time EXTRACTION of old
+archives into a new emcal-native format is acceptable — preferred over a permanent unpickle
+shim), AND regenerate fresh (small local -> full CRC). emcal is already proven bit-identical to
+the old package (golden 9/9), so archived data is a cross-check, not a correctness dependency.
+
+Coupled renames = **do EARLY in Phase 9, in emcal** (golden+net gated), before building the
+reproduction code, so everything is one consistent scheme. (Regeneration makes this clean; the
+one-time archive extraction handles reading the OLD names.)
+
+### Execution order (refined)
+- **9.0 (emcal):** coupled renames — statepoint keys / config fields / pickled attrs / class
+  names / backend-API family. Needs a sign-off name map first (like the §7 columns). golden+net.
+- **9.1 (this repo):** reconstitute the comparison-analysis/figure layer (LS_Analysis,
+  All_CS_Analysis, Deriv_Free_Anlys, All_CS_Plotter, plot_*_all_methods, multi-job General_*
+  methods) from emcal `31184f4` + deltas (§7 columns + 7C GPPrediction + the 9.0 renames),
+  importing emcal.
+- **9.2 (this repo):** refactor make_*/init_*/project_* to import emcal + the reconstituted layer
+  + apply the symbol renames (ledger map) + the new statepoint schema.
+- **9.3 (data):** one-time extraction of archived `.gz` -> new format (for figure-testing); plus
+  the fresh-regeneration path.
+- **9.4:** dry-run locally (figures from extracted archived data first, then small fresh
+  end-to-end) -> **9.5:** CRC full regeneration via signac -> compare figures to published.
+
+## Phase 9 — Paper reproduction execution plan (ORIGINAL — superseded by CONFIRMED SHAPE above)
 (NOTE: not in the original Phases 0-7 plan, which ended at Phase 7 = clean-slate repo +
 package verification. Phase 8 is emcal quality hardening (see PHASE8_HARDENING.md); this
 (Phase 9) is the final validation goal.)
