@@ -117,6 +117,13 @@ one-time archive extraction handles reading the OLD names.)
   CS-hierarchy rework). Apply in emcal in sub-groups, each golden 9/9 byte-identical + net 13
   gated (these are config/statepoint/attr/class/param renames — no df-column or Data-value change,
   so net fingerprints stay MATCH; only update the net fixture's statepoint keys + class imports).
+  **9.0 STATUS: Groups A-D DONE (emcal df91259/f735cbf/f04d6b5/52c2e07), golden 9/9 byte-identical
+  each.** GAP found: Group D renamed only the backend-API layer; `lenscl`/`outputscl` remain as the
+  BOConfig FIELD + `self.lenscl` emulator attr + statepoint key (~126 refs across config/emulators/
+  driver/analysis/diagnostics/devtools/tests). This leaves the SAME concept double-named across the
+  config->backend boundary. **Group E (pending user decision):** complete the unification
+  (BOConfig `lenscl`/`outputscl` -> `lengthscale`/`outputscale` everywhere, incl. the public
+  BOConfig kwarg + statepoint key), or accept the boundary split.
 - **9.1 (this repo):** reconstitute the comparison-analysis/figure layer (LS_Analysis,
   All_CS_Analysis, Deriv_Free_Anlys, All_CS_Plotter, plot_*_all_methods, multi-job General_*
   methods) from emcal `31184f4` + deltas (§7 columns + 7C GPPrediction + the 9.0 renames),
