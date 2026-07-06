@@ -142,7 +142,18 @@ this repo + gates; Opus stops making direct code edits here. Foundation already 
 - **9.1a DONE (bce9fe9):** paper/repro_analysis.py — ReproAnalysis(emcal RunAnalysis) re-adds the 9
   multi-job aggregation methods (seed 31184f4, §7 columns applied, study_results_dir re-established).
   Imports + constructs. Excluded the interspersed KEPT methods (inherit emcal's current versions).
-- **9.1b IN PROGRESS:** convergence-trajectory plotting. DECISION 2026-07-04: **REWRITE on emcal's
+- **9.1b DONE (2 commits, Sonnet + Opus-reviewed):** dry-run harness + smoke test + convergence plot.
+  - paper/dryrun.py: generate_workspace(...) — signac-free job-folder generator on emcal PUBLIC API
+    (post-9.0 statepoint schema). paper (tests/test_repro_analysis.py, slow): full dryrun ->
+    ProjectContext -> ReproAnalysis chain, get_df_all_jobs (12,28) + get_best_data per-method L2; passes.
+  - paper/repro_plotting.py: plot_objective_convergence(...) — from-scratch matplotlib rewrite of
+    31184f4 plot_one_obj_all_methods on public API (get_jobs_from_criteria/get_best_data/
+    objective_trajectories); NO Plotter subclass/private use. Multi-panel (one per method + All
+    Methods), best run solid, others faded-dashed, step-down best-SSE vs loss-evaluations. LS "true"
+    reference line left as a marked hook (data_true None post-trim).
+  - Opus review: code clean (public-API-only, no signac/private-Plotter), smoke test green, figure
+    VISUALLY well-formed + matches the spec structure. PENDING: user eyeball vs the PUBLISHED figure.
+- **9.1b (superseded note):** convergence-trajectory plotting. DECISION 2026-07-04: **REWRITE on emcal's
   PUBLIC API** (not port plot_one_obj_all_methods), because emcal's Plotter helpers are private
   (name-mangled) and a subclass can't reuse them. paper/repro_plotting.py will use ReproAnalysis
   for data + matplotlib directly; NO emcal-Plotter-private dependency, NO Plotter subclassing. Use
