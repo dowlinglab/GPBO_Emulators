@@ -131,6 +131,17 @@ one-time archive extraction handles reading the OLD names.)
   BOConfig field is lengthscale/outputscale, golden 9/9 byte-identical, net 13/13 (14 key-string
   lines regenerated, no value drift), 184 fast tests.
 
+## Phase 9.1 progress (this repo, driven directly)
+- **9.1a DONE (bce9fe9):** paper/repro_analysis.py — ReproAnalysis(emcal RunAnalysis) re-adds the 9
+  multi-job aggregation methods (seed 31184f4, §7 columns applied, study_results_dir re-established).
+  Imports + constructs. Excluded the interspersed KEPT methods (inherit emcal's current versions).
+- **9.1b IN PROGRESS:** convergence-trajectory plotting. DECISION 2026-07-04: **REWRITE on emcal's
+  PUBLIC API** (not port plot_one_obj_all_methods), because emcal's Plotter helpers are private
+  (name-mangled) and a subclass can't reuse them. paper/repro_plotting.py will use ReproAnalysis
+  for data + matplotlib directly; NO emcal-Plotter-private dependency, NO Plotter subclassing. Use
+  the original plot_one_obj_all_methods@31184f4 only as a SPEC for figure fidelity. Trade-off
+  accepted: I own matching the published figure (validate visually once data exists).
+
 ## ===== emcal FEATURE-COMPLETE (2026-07-04) =====
 Phases 0-8 + 9.0 done: core algorithm + new API + docs + 88% fast tests + 11 case-study examples
 + one consistent naming scheme. All remaining Phase-9 work (9.1-9.5) is in THIS repo
