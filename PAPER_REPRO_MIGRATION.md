@@ -124,6 +124,9 @@ one-time archive extraction handles reading the OLD names.)
   config->backend boundary. **Group E (pending user decision):** complete the unification
   (BOConfig `lenscl`/`outputscl` -> `lengthscale`/`outputscale` everywhere, incl. the public
   BOConfig kwarg + statepoint key), or accept the boundary split.
+  **Group E DECIDED 2026-07-04: FINISH the unification** — BOConfig lenscl/outputscl(_final) ->
+  lengthscale/outputscale everywhere (public kwarg + statepoint key + self.lenscl emulator attr +
+  ~126 refs), golden+net gated. Last emcal-side rename; then pivot to 9.1 (this repo).
 - **9.1 (this repo):** reconstitute the comparison-analysis/figure layer (LS_Analysis,
   All_CS_Analysis, Deriv_Free_Anlys, All_CS_Plotter, plot_*_all_methods, multi-job General_*
   methods) from emcal `31184f4` + deltas (§7 columns + 7C GPPrediction + the 9.0 renames),
