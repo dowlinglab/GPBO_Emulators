@@ -131,7 +131,14 @@ one-time archive extraction handles reading the OLD names.)
   BOConfig field is lengthscale/outputscale, golden 9/9 byte-identical, net 13/13 (14 key-string
   lines regenerated, no value drift), 184 fast tests.
 
-## Phase 9.1 progress (this repo, driven directly)
+## Working model (updated 2026-07-06)
+Reproduction build reverts to the prompt-to-Sonnet + Opus-review pattern (more accurate via
+implementer/reviewer separation; more token-efficient — heavy iteration in Sonnet's cheaper
+context, keeps Opus context lean for a long project). Opus writes prompts + reviews by reading
+this repo + gates; Opus stops making direct code edits here. Foundation already committed
+(23e88df) after a hands-on spike, so prompts are informed by known pitfalls.
+
+## Phase 9.1 progress (this repo)
 - **9.1a DONE (bce9fe9):** paper/repro_analysis.py — ReproAnalysis(emcal RunAnalysis) re-adds the 9
   multi-job aggregation methods (seed 31184f4, §7 columns applied, study_results_dir re-established).
   Imports + constructs. Excluded the interspersed KEPT methods (inherit emcal's current versions).
