@@ -127,6 +127,16 @@ one-time archive extraction handles reading the OLD names.)
   **Group E DECIDED 2026-07-04: FINISH the unification** — BOConfig lenscl/outputscl(_final) ->
   lengthscale/outputscale everywhere (public kwarg + statepoint key + self.lenscl emulator attr +
   ~126 refs), golden+net gated. Last emcal-side rename; then pivot to 9.1 (this repo).
+  **Group E DONE (emcal 408f0a5): 9.0 COMPLETE.** Verified: no bare lenscl/outputscl in src,
+  BOConfig field is lengthscale/outputscale, golden 9/9 byte-identical, net 13/13 (14 key-string
+  lines regenerated, no value drift), 184 fast tests.
+
+## ===== emcal FEATURE-COMPLETE (2026-07-04) =====
+Phases 0-8 + 9.0 done: core algorithm + new API + docs + 88% fast tests + 11 case-study examples
++ one consistent naming scheme. All remaining Phase-9 work (9.1-9.5) is in THIS repo
+(GPBO_Emulators): reconstitute the comparison layer, refactor make_*/project_*/init_* to import
+emcal, extract archived data, dry-run locally, then CRC signac. The emcal (Sonnet) session's job
+is essentially done unless reproduction surfaces an emcal bug.
 - **9.1 (this repo):** reconstitute the comparison-analysis/figure layer (LS_Analysis,
   All_CS_Analysis, Deriv_Free_Anlys, All_CS_Plotter, plot_*_all_methods, multi-job General_*
   methods) from emcal `31184f4` + deltas (§7 columns + 7C GPPrediction + the 9.0 renames),
