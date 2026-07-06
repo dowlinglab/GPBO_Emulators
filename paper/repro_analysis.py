@@ -13,8 +13,10 @@ import json
 
 import numpy as np
 import pandas as pd
+from sklearn.preprocessing import MinMaxScaler
 
-from emcal.analysis import RunAnalysis
+from emcal.analysis import RunAnalysis, load_gz
+from emcal.case_studies import get_cs_class_from_val
 
 
 class ReproAnalysis(RunAnalysis):
@@ -145,8 +147,12 @@ class ReproAnalysis(RunAnalysis):
         # Reset index on df_all_jobs after adding all rows
         df_all_jobs = df_all_jobs.reset_index(drop=True)
 
-        # #Open Datafile to get theta_true if necessary
-        if theta_true_data is not None:
+        # Recover theta_true from the saved BO_Results when we don't already have it (i.e. no
+        # cached analysis_data/true_param_data.json). NOTE: the condition was inverted in the
+        # original (`is not None`), which only worked because the paper workflow always had the
+        # cache pre-populated; on a fresh run (no cache) theta_true_data is None and must be
+        # recovered here, else get_best_data's L2-norm step gets (None, bounds).
+        if theta_true_data is None:
             results = load_gz(data_file)
             theta_true = results[0].simulator_class.theta_true
             theta_true_names = results[0].simulator_class.theta_true_names
