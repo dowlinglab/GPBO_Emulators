@@ -29,12 +29,18 @@ running, why, and what to do next. Companion docs: `PAPER_REPRO_MIGRATION.md` (P
       `5a3c114`. Resumable, 4-way parallel via per-config subprocesses with thread-limiting env
       vars, per-config timeout + 1 retry, `run_meta.json` per config, incremental
       `sweep_manifest.json`. Smoke-tested; output confirmed consumable by `ReproAnalysis`.
-- [ ] **B. Run the 77-config sweep** (see "How to check on it" below). Est. 3–6 h.
-- [ ] **C. Cleanups** (from the LS review): `log_data=True` y-label should read ln(·);
-      `paper/repro_ls.py:103` NumPy `ndim>0 → scalar` DeprecationWarning (same class fixed in
-      emcal Phase 8.3-a).
+- [~] **B. Run the 77-config sweep** — LAUNCHED (background) into `_sweep_ws`, 4 workers,
+      `--timeout 7200`. Est. 3–6 h. Resumable; see "How to check on it" below.
+- [x] **C. Cleanups** — DONE, commit `58beb16`, Opus-verified (2-file diff). `_ylabel` now takes
+      `log_data` and wraps the label as `ln(...)` on log plots (`log_data=False` provably
+      unchanged); `paper/repro_ls.py:103` `float(arr)` → `arr.item()`. The worker narrowed the
+      `-W error` filter to the specific deprecation (a blanket filter tripped on an unrelated
+      third-party `random.randrange` warning) AND proved the filter still bites, so the pass is a
+      real negative. `paper/sweep.py:235`'s `float(...)` is a pandas 0-d scalar — correctly NOT an
+      instance, left alone.
 - [ ] **D. Figures** — per-case-study convergence figures (all 7 methods per CS) with the NLS
-      reference line, for every case study that produced data.
+      reference line, for every case study that produced data. MUST tolerate partial/failed
+      configs (not every CS×method is guaranteed to succeed).
 - [ ] **E. Monday report** — what ran, what passed/failed, the figures, any bugs found+fixed.
 
 ## How to check on the sweep
