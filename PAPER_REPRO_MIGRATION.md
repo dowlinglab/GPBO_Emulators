@@ -180,6 +180,26 @@ this repo + gates; Opus stops making direct code edits here. Foundation already 
     reference line left as a marked hook (data_true None post-trim).
   - Opus review: code clean (public-API-only, no signac/private-Plotter), smoke test green, figure
     VISUALLY well-formed + matches the spec structure. PENDING: user eyeball vs the PUBLISHED figure.
+- **9.1c DONE (emcal-side N/A; this repo f1d8e8c + 96557b7), Opus-verified:** LS/NLS benchmark +
+  reference line.
+  - paper/repro_ls.py: `ReproLS(RunAnalysis)` — extracted `least_squares_analysis` + its true
+    dependency closure (`__ls_scipy_func`, `__get_simulator_exp_data`); `compare_min`/`categ_min`
+    correctly NOT pulled (only docstring mentions). `w_noise`->`with_noise` applied (0 old refs);
+    no signac; no cross-class mangled refs. Drives NLS against the simulator, so it reads no §7
+    results_df columns and LS's own columns ("Min Obj Cum."/"Iter"/"Run") stay untouched — correct.
+  - paper/repro_plotting.py: optional `ls_reference=None` -> black dashed "NLS optimum" axhline on
+    every panel; `None` reproduces prior behavior exactly (line counts 2/2/4 vs 3/3/5).
+  - Tests: 2 passed (both slow).
+  - **STRONG CROSS-VALIDATION:** the NLS optimum for CS1 (0.0010876) independently agrees with
+    (a) the README quickstart's converged method-7 run (0.0010876) and (b) the golden baseline
+    cs1_m6 (0.0010876321) — three independent routes to the same CS1 optimum, i.e. the
+    reconstituted LS benchmark is finding the true minimum.
+  - **Figure verified visually (log scale, 6 iters):** GPBO best-SSE trajectories step DOWN and
+    land exactly ON the NLS optimum line in both method panels — the paper's core claim rendered
+    correctly. (At 3-4 iters the runs stop short of the line, as expected.)
+  - Minor polish (non-blocking): with `log_data=True` the y-label still reads "Best SSE (actual)"
+    rather than ln(...); and repro_ls.py:103 has the NumPy `ndim>0 -> scalar` DeprecationWarning
+    (same class we fixed in emcal Phase 8.3-a) carried over from the ported code.
 - **9.1b (superseded note):** convergence-trajectory plotting. DECISION 2026-07-04: **REWRITE on emcal's
   PUBLIC API** (not port plot_one_obj_all_methods), because emcal's Plotter helpers are private
   (name-mangled) and a subclass can't reuse them. paper/repro_plotting.py will use ReproAnalysis
