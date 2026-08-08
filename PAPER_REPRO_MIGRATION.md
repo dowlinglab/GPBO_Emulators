@@ -131,6 +131,29 @@ one-time archive extraction handles reading the OLD names.)
   BOConfig field is lengthscale/outputscale, golden 9/9 byte-identical, net 13/13 (14 key-string
   lines regenerated, no value drift), 184 fast tests.
 
+## emcal v0.1.0 release — GATED ON PHASE 9 (decided 2026-08-07)
+emcal is feature-complete; a release-readiness audit (emcal Sonnet worker) found only small
+blockers. DECISION: fix the broken README quickstart NOW, but **hold the v0.1.0 tag until the
+paper reproduction validates the package end-to-end** (the original reproduce-then-release plan;
+v0.1.0 then ships as "reproduces the published results"). Paper reproduction stays the active
+workstream.
+
+Release checklist (verified by Opus 2026-08-07 unless noted):
+1. **README quickstart is BROKEN — fix now.** `emcal/README.md:46` still reads the pre-§7 column
+   `"Min Obj Act Cum"` (now `best_sse_actual`), and the snippet omits `compute_y_sse=True` (needed
+   for method 7 / E[SSE]) so it raises TypeError. Known drift from OUR §7 column rename: that sweep
+   covered src/devtools/tests/examples but NOT the README's hand-duplicated snippet. Fix by copying
+   from the working `examples/run_simple_linear.py`, not by hand-patching.
+2. **No git tag** — `emcal.__version__` is `0.0.0+unknown` (versioningit, no `v*` tag). NOTE: PyPI
+   already holds the **placeholder `emcal` 0.0.1** that reserved the name, so v0.1.0 publishes OVER
+   the placeholder. Tag only after Phase 9 validates.
+3. **Classifier** `Development Status :: 2 - Pre-Alpha` -> Alpha/Beta at release.
+4. **Never built/uploaded for real** — do a TestPyPI dry run before the real publish (verifies
+   extras, include-package-data, wheel contents).
+Non-blocking / post-v1: CHANGELOG, CONTRIBUTING, py.typed; retire the `GPBO_Classes_New` re-export
+shim; the PHASE8_AUDIT §2 cosmetic naming leftovers (CSMuller, results.py `_class` fields, seed/
+best-error naming); analysis+plotting docstrings still say signac-decoupling is "a later phase".
+
 ## Working model (updated 2026-07-06)
 Reproduction build reverts to the prompt-to-Sonnet + Opus-review pattern (more accurate via
 implementer/reviewer separation; more token-efficient — heavy iteration in Sonnet's cheaper
