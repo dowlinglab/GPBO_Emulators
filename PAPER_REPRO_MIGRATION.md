@@ -139,7 +139,11 @@ v0.1.0 then ships as "reproduces the published results"). Paper reproduction sta
 workstream.
 
 Release checklist (verified by Opus 2026-08-07 unless noted):
-1. **README quickstart is BROKEN — fix now.** `emcal/README.md:46` still reads the pre-§7 column
+1. ~~**README quickstart is BROKEN — fix now.**~~ **DONE (emcal `ce97032`), Opus-verified:**
+   2-line docs-only fix (`compute_y_sse=True` added, `"Min Obj Act Cum"` -> `"best_sse_actual"`),
+   snippet extracted verbatim + run (best SSE 0.0010876), 184/184 fast tests, no tag, classifier
+   untouched. Other .md files grepped clean (PHASE8_AUDIT.md left as the frozen audit snapshot).
+   Original finding: `emcal/README.md:46` read the pre-§7 column
    `"Min Obj Act Cum"` (now `best_sse_actual`), and the snippet omits `compute_y_sse=True` (needed
    for method 7 / E[SSE]) so it raises TypeError. Known drift from OUR §7 column rename: that sweep
    covered src/devtools/tests/examples but NOT the README's hand-duplicated snippet. Fix by copying
