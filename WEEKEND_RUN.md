@@ -38,9 +38,27 @@ running, why, and what to do next. Companion docs: `PAPER_REPRO_MIGRATION.md` (P
       third-party `random.randrange` warning) AND proved the filter still bites, so the pass is a
       real negative. `paper/sweep.py:235`'s `float(...)` is a pandas 0-d scalar — correctly NOT an
       instance, left alone.
-- [ ] **D. Figures** — per-case-study convergence figures (all 7 methods per CS) with the NLS
-      reference line, for every case study that produced data. MUST tolerate partial/failed
-      configs (not every CS×method is guaranteed to succeed).
+- [~] **D. Figures** — `paper/make_figures.py` built + committed (`c95cd07`): scans the workspace,
+      renders one convergence figure per case study that has completed configs, degrades
+      gracefully (no configs → skip; NLS failure → figure without the reference line; per-CS
+      exception → recorded, loop continues), writes `figures_summary.json`. 10 fast unit tests.
+      Worker also caught a real hazard: the inherited `make_dir_name_from_criteria` returns a
+      workspace-relative csv-cache path that would have written back INTO the live `_sweep_ws`;
+      it chdirs to the out-dir to stay read-only.
+      **NLS-reference default CORRECTED (see below).** Final figures still to be rendered once
+      the sweep finishes.
+
+### NLS reference: use `with_noise=False` (settled 2026-08-07)
+The figure worker found the reference differs by ~4.5 orders of magnitude by noise setting
+(CS1: `with_noise=True` → 29.2747 vs `False` → 0.00108761) and flagged it. Resolved from the
+paper's own code: `make_least_squares_data.py` calls `ls_analyzer.least_squares_analysis()` with
+**no arguments**, i.e. the default `with_noise=False`. Mechanism confirms it — with noise on, the
+residual function redraws simulator noise on EVERY evaluation, so the objective is stochastic and
+scipy cannot converge (the 29.27 is a non-converged artifact, and it sits absurdly above every BO
+trajectory). The statepoint's `with_noise` describes how the STUDY data was generated, which is a
+different question from whether the NLS residual redraws noise. Corroboration: the noise-free
+value 0.0010876 matches both a converged emcal method-7 run and the pre-refactor golden `cs1_m6`.
+=> `make_figures.py` default changed from `auto` to `false`; `--ls-with-noise` override retained.
 - [ ] **E. Monday report** — what ran, what passed/failed, the figures, any bugs found+fixed.
 
 ## How to check on the sweep
