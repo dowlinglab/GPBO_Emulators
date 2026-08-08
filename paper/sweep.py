@@ -414,8 +414,8 @@ def run_sweep(workspace, case_studies=None, methods=None,
                     ("{:.4g}".format(meta["best_objective"])
                      if meta.get("best_objective") is not None else "n/a"),
                     (time.time() - t0) / 60.0,
-                    "" if meta.get("status") == "ok" else "  ERR: " + str(
-                        (meta.get("error") or "").splitlines()[-1:] or ""),
+                    "" if meta.get("status") == "ok" else "  ERR: " + (
+                        ((meta.get("error") or "").strip().splitlines() or [""])[-1]),
                 ), flush=True)
 
     counts = {}
