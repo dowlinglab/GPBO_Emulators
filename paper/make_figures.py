@@ -26,6 +26,21 @@ CLI
     python -m paper.make_figures --workspace _sweep_ws --out-dir figures
         [--case-studies 1,13] [--log] [--no-ls] [--mode act] [--z-choice min_sse]
         [--ls-with-noise auto|true|false]
+
+Why ``--ls-with-noise`` defaults to ``false``
+---------------------------------------------
+The paper's own driver (``make_least_squares_data.py``) calls
+``ls_analyzer.least_squares_analysis()`` with no arguments, i.e. the *noise-free* residual,
+so that is what this script uses by default. Turning noise on makes
+:meth:`paper.repro_ls.ReproLS.__ls_scipy_func` redraw simulator noise on every residual
+evaluation; the objective is then stochastic and ``scipy.least_squares`` cannot converge,
+so the reported "optimum" is a non-converged artifact (CS1: ~29.27, absurdly *above* every
+BO trajectory). Note also that a statepoint's ``with_noise`` describes how the study /
+experimental data was generated -- a different question from whether the NLS residual
+should redraw noise -- so ``auto`` (read it from the statepoint) is not the right default.
+Expected noise-free CS1 reference: **0.0010876** (corroborated by a converged emcal
+method-7 run and by the pre-refactor golden baseline ``cs1_m6`` = 0.0010876321).
+``auto`` and ``true`` remain available as explicit overrides.
 """
 import argparse
 import json
@@ -50,6 +65,9 @@ MANIFEST_NAME = "sweep_manifest.json"
 
 DEFAULT_MODE = "act"
 DEFAULT_Z_CHOICE = "min_sse"
+# Default NLS noise setting: noise-free, matching the paper's own
+# ``make_least_squares_data.py`` (see the module docstring for the full rationale).
+DEFAULT_LS_WITH_NOISE = "false"
 
 
 # ---------------------------------------------------------------------------
@@ -111,15 +129,17 @@ def scan_workspace(workspace):
 
 
 def _with_noise_for(complete_infos, manifest, override=None):
-    """The ``with_noise`` setting the sweep used, read from the data rather than hardcoded.
+    """Resolve the ``with_noise`` passed to the NLS residual.
 
-    Prefers a completed config's statepoint; falls back to the manifest's settings block,
-    then to ``True`` (the paper's with-noise study). ``override`` (a bool) short-circuits
-    the lookup -- useful because a with-noise NLS redraws simulator noise on *every*
-    residual evaluation, so its floor sits well above the noise-free optimum.
+    ``override`` (a bool) short-circuits everything and is what the CLI normally supplies:
+    ``--ls-with-noise`` defaults to ``false``, matching the paper's noise-free
+    ``least_squares_analysis()`` call (see the module docstring). Only in explicit ``auto``
+    mode (``override is None``) do we fall back to the sweep's own setting -- a completed
+    config's statepoint, then the manifest's settings block, then ``True`` -- which reflects
+    how the *study data* was generated rather than how the NLS residual should behave.
     """
     if isinstance(override, bool):
-        return override, "--ls-with-noise override"
+        return override, "--ls-with-noise={}".format(str(override).lower())
     for info in complete_infos:
         if isinstance(info.get("with_noise"), bool):
             return info["with_noise"], "statepoint"
@@ -352,8 +372,16 @@ def main(argv=None):
     parser.add_argument("--mode", default=DEFAULT_MODE, choices=["act", "acq", "gp"])
     parser.add_argument("--z-choice", default=DEFAULT_Z_CHOICE,
                         choices=["min_sse", "sse", "acq"])
-    parser.add_argument("--ls-with-noise", default="auto", choices=["auto", "true", "false"],
-                        help="NLS noise setting; 'auto' (default) reads it from a statepoint")
+    parser.add_argument("--ls-with-noise", default=DEFAULT_LS_WITH_NOISE,
+                        choices=["auto", "true", "false"],
+                        help="NLS residual noise setting. Default 'false' matches the paper, "
+                             "whose make_least_squares_data.py calls least_squares_analysis() "
+                             "with the noise-free default (expected CS1 reference 0.0010876). "
+                             "With noise on, the residual redraws simulator noise every "
+                             "evaluation, so the objective is stochastic and the least-squares "
+                             "result is a non-converged artifact (CS1: ~29.27). 'auto' reads "
+                             "with_noise from a statepoint, but that flag describes how the "
+                             "study data was generated, not the NLS residual.")
     args = parser.parse_args(argv)
 
     ls_with_noise = {"auto": None, "true": True, "false": False}[args.ls_with_noise]

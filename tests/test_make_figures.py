@@ -132,12 +132,53 @@ def test_one_bad_case_study_does_not_abort_the_others(tmp_path, monkeypatch, stu
     assert summary["case_studies"]["13"]["status"] == "ok"
 
 
-def test_with_noise_is_read_from_the_statepoint(tmp_path, stub_render):
+def test_with_noise_is_read_from_the_statepoint_in_auto_mode(tmp_path, stub_render):
+    # ls_with_noise=None is the explicit "auto" mode (CLI: --ls-with-noise auto)
     _write_job(tmp_path, 1, 2, with_noise=False)
 
-    make_figures.make_figures(str(tmp_path), str(tmp_path / "f"), case_studies=[1])
+    summary = make_figures.make_figures(str(tmp_path), str(tmp_path / "f"),
+                                        case_studies=[1], ls_with_noise=None)
 
     assert stub_render["ls"] == [(1, "act", False)]
+    assert summary["case_studies"]["1"]["with_noise_source"] == "statepoint"
+
+
+def test_cli_defaults_ls_with_noise_to_false(tmp_path, stub_render, monkeypatch):
+    """The paper calls least_squares_analysis() noise-free; with noise the residual
+    redraws noise per evaluation and scipy cannot converge (CS1 artifact ~29.27)."""
+    # a with_noise=True statepoint would flip the old 'auto' default to True
+    _write_job(tmp_path, 1, 2, with_noise=True)
+
+    captured = {}
+    real = make_figures.make_figures
+
+    def spy(*args, **kwargs):
+        captured.update(kwargs)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(make_figures, "make_figures", spy)
+    make_figures.main(["--workspace", str(tmp_path), "--out-dir", str(tmp_path / "f"),
+                       "--case-studies", "1"])
+
+    assert captured["ls_with_noise"] is False
+    assert stub_render["ls"] == [(1, "act", False)]
+
+    with open(str(tmp_path / "f" / "figures_summary.json")) as f:
+        summary = json.load(f)
+    assert summary["ls_with_noise_override"] is False
+    assert summary["case_studies"]["1"]["with_noise"] is False
+    assert summary["case_studies"]["1"]["with_noise_source"] == "--ls-with-noise=false"
+
+
+def test_cli_auto_and_true_remain_available(tmp_path, stub_render):
+    _write_job(tmp_path, 1, 2, with_noise=True)
+
+    make_figures.main(["--workspace", str(tmp_path), "--out-dir", str(tmp_path / "a"),
+                       "--case-studies", "1", "--ls-with-noise", "auto"])
+    make_figures.main(["--workspace", str(tmp_path), "--out-dir", str(tmp_path / "t"),
+                       "--case-studies", "1", "--ls-with-noise", "true"])
+
+    assert stub_render["ls"] == [(1, "act", True), (1, "act", True)]
 
 
 def test_discovery_defaults_to_case_studies_with_completed_configs(tmp_path, stub_render):

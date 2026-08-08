@@ -176,3 +176,8 @@ cython_debug/
 #.idea/
 bo_methods_lib/src/bo_methods_lib/_version.py
 _sweep_ws/
+
+# rendered figure outputs (artifacts, not tracked)
+figures/
+figures_check/
+figures_*/
