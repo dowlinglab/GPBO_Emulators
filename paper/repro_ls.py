@@ -100,7 +100,7 @@ class ReproLS(RunAnalysis):
             self.simulator.theta_true.reshape(1, -1)
         )
         theta_l2_norm = np.linalg.norm(del_theta, ord=2, axis=1) / np.sqrt(len(theta_guess))
-        self.iter_l2_norm.append(float(theta_l2_norm))
+        self.iter_l2_norm.append(theta_l2_norm.item())
         self.iter_count += 1
 
         return error

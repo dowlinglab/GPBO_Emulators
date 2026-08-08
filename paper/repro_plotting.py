@@ -26,14 +26,20 @@ from emcal.GPBO_Classes_New import GPBOMethod, MethodName
 _Z_CHOICES = ("min_sse", "sse", "acq")
 
 
-def _ylabel(z_choice, mode):
-    """Simple (non-LaTeX) y-axis label for ``z_choice`` under the analysis's ``mode``."""
+def _ylabel(z_choice, mode, log_data=False):
+    """Simple (non-LaTeX) y-axis label for ``z_choice`` under the analysis's ``mode``.
+
+    If ``log_data`` is True the plotted quantity is natural-log transformed, so the label
+    is wrapped as ``ln(...)`` to match.
+    """
     mode_txt = "predicted" if mode == "gp" else "actual"
     if z_choice == "min_sse":
-        return f"Best SSE ({mode_txt})"
-    if z_choice == "sse":
-        return f"SSE ({mode_txt})"
-    return "Acquisition Function Value"
+        label = f"Best SSE ({mode_txt})"
+    elif z_choice == "sse":
+        label = f"SSE ({mode_txt})"
+    else:
+        label = "Acquisition Function Value"
+    return f"ln({label})" if log_data else label
 
 
 def _trim_to_termination(arr):
@@ -127,7 +133,7 @@ def plot_objective_convergence(analysis, z_choice="min_sse", log_data=False, tit
     colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]
 
     x_label = "Loss Evaluations"
-    y_label = _ylabel(z_choice, analysis.mode)
+    y_label = _ylabel(z_choice, analysis.mode, log_data)
 
     ref_y = np.log(ls_reference) if (ls_reference is not None and log_data) else ls_reference
 
