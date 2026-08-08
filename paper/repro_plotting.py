@@ -8,11 +8,12 @@ combined "All Methods" panel). It does not subclass emcal's ``Plotter`` or touch
 private (name-mangled) helpers -- everything here is new code driven through
 ``ReproAnalysis.get_jobs_from_criteria`` / ``get_best_data`` / ``objective_trajectories``.
 
-Out of scope: the original figure overlaid a least-squares/derivative-free-optimizer
-"true optimum" reference line (``data_true`` from ``objective_trajectories``). Post-trim,
-``objective_trajectories`` always returns ``data_true=None`` (that baseline now lives in the
-archive repo, not emcal) -- see the HOOK comment in ``_plot_method_panel`` for where such a
-reference line would be redrawn if/when that baseline data becomes available again.
+The original figure overlaid a least-squares/derivative-free-optimizer "true optimum"
+reference line (``data_true`` from ``objective_trajectories``). Post-trim,
+``objective_trajectories`` always returns ``data_true=None`` (that baseline no longer lives
+in emcal) -- ``plot_objective_convergence``'s optional ``ls_reference`` parameter redraws it,
+sourced from :class:`paper.repro_ls.ReproLS` (its cumulative-best NLS SSE) rather than from
+``objective_trajectories`` itself.
 """
 import matplotlib
 
@@ -67,9 +68,6 @@ def _plot_method_panel(ax, all_ax, analysis, jobs_for_method, emph_run_number, z
         data, _data_names, _data_true, sp_data, _data_true_med = analysis.objective_trajectories(
             job, z_choice
         )
-        # HOOK: if a LS/NLS "true optimum" reference line becomes available again
-        # (_data_true is no longer always None), redraw it here as a horizontal/step
-        # reference line on `ax` and `all_ax`, as emcal's pre-trim plot_one_obj_all_methods did.
         runs_in_job = sp_data["bo_runs_in_job"]
         for j in range(runs_in_job):
             run_number = sp_data["bo_run_num"] + j
@@ -88,7 +86,7 @@ def _plot_method_panel(ax, all_ax, analysis, jobs_for_method, emph_run_number, z
 
 
 def plot_objective_convergence(analysis, z_choice="min_sse", log_data=False, title=None,
-                                save_path=None):
+                                save_path=None, ls_reference=None):
     """Multi-panel convergence plot: one panel per BO method (plus a combined "All Methods"
     panel), objective (``z_choice``) vs "Loss Evaluations" across runs, best run emphasized.
 
@@ -104,6 +102,11 @@ def plot_objective_convergence(analysis, z_choice="min_sse", log_data=False, tit
         Overall figure title.
     save_path: str or None, default None
         If given, save the figure (PNG) to this path.
+    ls_reference: float or None, default None
+        The NLS "true optimum" SSE (e.g. ``paper.repro_ls.ReproLS.least_squares_analysis()
+        ["Min Obj Cum."].min()``). If given, overlaid as a black dashed horizontal reference
+        line ("NLS optimum") on every panel. Optional: omitting it reproduces the exact
+        current behavior.
 
     Returns
     -------
@@ -126,6 +129,8 @@ def plot_objective_convergence(analysis, z_choice="min_sse", log_data=False, tit
     x_label = "Loss Evaluations"
     y_label = _ylabel(z_choice, analysis.mode)
 
+    ref_y = np.log(ls_reference) if (ls_reference is not None and log_data) else ls_reference
+
     for i, meth_val in enumerate(method_vals):
         ax = axes.flat[i]
         report_name = GPBOMethod(MethodName(meth_val)).report_name
@@ -135,6 +140,10 @@ def plot_objective_convergence(analysis, z_choice="min_sse", log_data=False, tit
         _plot_method_panel(ax, all_ax, analysis, jobs_by_method[meth_val], emph_run_number,
                             z_choice, log_data, color)
 
+        if ref_y is not None:
+            ax.axhline(ref_y, color="black", linestyle="--", label="NLS optimum")
+            ax.legend()
+
         ax.set_title(report_name)
         ax.set_xlabel(x_label)
         ax.set_ylabel(y_label)
@@ -142,6 +151,9 @@ def plot_objective_convergence(analysis, z_choice="min_sse", log_data=False, tit
     all_ax.set_title("All Methods")
     all_ax.set_xlabel(x_label)
     all_ax.set_ylabel(y_label)
+    if ref_y is not None:
+        all_ax.axhline(ref_y, color="black", linestyle="--", label="NLS optimum")
+        all_ax.legend()
 
     if title:
         fig.suptitle(title)
