@@ -33,6 +33,7 @@ CLI
 """
 import argparse
 import json
+import math
 import os
 import subprocess
 import sys
@@ -221,11 +222,18 @@ def run_single_config(workspace, cs_val, method_val, bo_run_tot, bo_iter_tot,
     with gzip.open(os.path.join(job_dir, "BO_Results.gz"), "wb") as f:
         pickle.dump(res_simple, f)
 
-    return {"best_objective": _best_objective(res_simple), "job_dir": job_dir}
+    return {"best_objective": _best_objective(res_simple, method), "job_dir": job_dir}
 
 
-def _best_objective(res_simple):
-    """Smallest ``sse_actual`` over all runs, or None if unavailable."""
+def _best_objective(res_simple, method):
+    """Smallest ``sse_actual`` over all runs, in real (un-logged) SSE space.
+
+    ``sse_actual`` is ``ln(SSE)`` for log-scaled methods (currently only LOG_CONVENTIONAL /
+    method 2, see ``GPBOMethod.log_scaled``) and raw SSE otherwise. ``min()`` over the raw
+    column still finds the correct row either way (log is monotonic), but the VALUE reported
+    here must be un-logged so it's comparable across methods and to the NLS reference -- see
+    WEEKEND_RESULTS.md Finding 2.
+    """
     best = None
     try:
         for res in res_simple:
@@ -236,6 +244,8 @@ def _best_objective(res_simple):
             best = val if best is None else min(best, val)
     except Exception:
         return None
+    if best is not None and method.log_scaled:
+        best = math.exp(best)
     return best
 
 

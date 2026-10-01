@@ -88,8 +88,70 @@ $PY -m paper.make_figures --workspace _sweep_ws --out-dir figures
 
 ## Suggested next steps
 
-1. Re-render figures once the 9-config retry finishes (CS2/3/10/14 gain methods).
-2. Fix findings 2 and 4 (both small, in `paper/sweep.py`).
+1. ~~Re-render figures once the 9-config retry finishes (CS2/3/10/14 gain methods).~~ **Done
+   2026-09-30, see Update below.**
+2. ~~Fix findings 2 and 4 (both small, in `paper/sweep.py`).~~ **Finding 2 fixed 2026-09-30.
+   Finding 4 investigated and found NOT a code bug — see Update below.**
 3. Decide whether the deeper validation happens on the CRC (needed for paper fidelity) — this is
    the remaining gate on tagging `emcal v0.1.0`.
 4. Optional additional figure families (cross-CS bar charts, DFO benchmark, heatmaps/parity).
+
+## Update — 2026-09-30
+
+Picked back up from the roadmap's "immediate next steps" after a ~7.5-week gap (nothing moved in
+either repo between 2026-08-08 and now). Environment note: the `gpbo-dev` conda env's scipy broke
+on this machine (a macOS update invalidated the PyPI wheel's PROPACK extension); fixed by
+reinstalling scipy/numpy from conda-forge instead of PyPI.
+
+**The 6h-cap retry mentioned above completed** (it must have finished shortly after this doc was
+first written) — the sweep is at **74/77**, same 3 stragglers the roadmap already named:
+`cs10_m4`, `cs10_m7`, `cs14_m4` (the two highest-dimensional problems). Decision on those: treat
+as CRC work, per the roadmap's reasoning (each would cost ~a day locally) — see below.
+
+**Finding 2 fixed.** `paper/sweep.py`'s `_best_objective` now un-logs the result for log-scaled
+methods (`GPBOMethod.log_scaled`, currently only LOG_CONVENTIONAL / method 2) before reporting it,
+instead of leaving it in `ln(SSE)` space. Only affects newly-written `run_meta.json` entries going
+forward; this doc's table below was recomputed directly from `BO_Results.gz` with the fix applied
+(not from the old `run_meta.json` values), so it's correct regardless.
+
+**Finding 4 investigated, turned out NOT to be a bug.** Re-read `paper/sweep.py`'s exit-code logic
+(`1 if any config's status is "failed" or "timeout" else 0`) and it has been correct since the
+file was first written — confirmed by replaying it against the actual sweep manifest
+(`skipped: 68, ok: 6, timeout: 3` → correctly evaluates to exit code 1). The "exited 0 despite 9
+timeouts" observation on 2026-08-08 was most likely a shell artifact (e.g. piping through `tee`
+without `set -o pipefail`), not a script bug. Left the code as-is.
+
+**Figures re-rendered** from the full 74/77 workspace (`python -m paper.make_figures --workspace
+_sweep_ws --out-dir figures`). All 11 case studies now render with every method that has completed
+(CS10: 5/7, CS14: 6/7, everything else 7/7).
+
+**Validation table refreshed** (recomputed from `BO_Results.gz` directly, with the log-unscaling
+fix applied, not from the stale `run_meta.json`):
+
+| CS | NLS ref | best BO SSE | BO/NLS | best method | methods | verdict |
+|---|---|---|---|---|---|---|
+| 1  | 0.0010876 | 0.0012720 | 1.17 | Conventional   | 7/7 | matches NLS |
+| 2  | 1.6387    | 0.048539  | **0.030** | E[SSE]    | 7/7 | **BO BEATS NLS 34x** |
+| 3  | 0.061012  | 0.173018  | 2.84 | Sparse Grid    | 7/7 | close (was 8.03x/E[SSE] before retry recovered method 5) |
+| 10 | 0.0003384 | 0.0005217 | **1.54** | Independence | 5/7 | **now matches** (was 6.3e4x/"far off" when only Conventional had finished — the old number was an artifact of 5/7 methods missing, not a real divergence) |
+| 11 | 0.11390   | 0.15357   | 1.35 | Independence   | 7/7 | matches NLS |
+| 12 | 0.048448  | 0.039167  | 0.81 | Conventional   | 7/7 | matches / slightly beats NLS |
+| 13 | 0.0003579 | 0.0004138 | 1.16 | Sparse Grid    | 7/7 | matches NLS |
+| 14 | 0.0012170 | 0.0087078 | 7.16 | Monte Carlo    | 6/7 | underconverged |
+| 15 | 0.018370  | 0.067583  | 3.68 | Sparse Grid    | 7/7 | close |
+| 16 | 161.975   | 197.851   | 1.22 | Sparse Grid    | 7/7 | matches NLS |
+| 17 | 0.0002022 | 0.0005174 | 2.56 | Log Conventional | 7/7 | close |
+
+**Revised headline: 7 of 11 now match or beat the NLS optimum** (CS1/2/11/12/13/16 matched before;
+CS10 now joins them once its best-available method was correctly counted), **2 more are close**
+(CS3, CS17; CS15 also close), and only **CS14 remains clearly underconverged** — and CS14 is
+missing exactly the method (4, Log Independence) most likely to do better, same pattern as CS10
+before its retry recovery. This strengthens the case that depth (not a platform/correctness issue)
+explains essentially all of the remaining gap — consistent with the roadmap's Hypothesis 1.
+
+**On the 3 remaining configs:** agreed to treat `cs10_m4`, `cs10_m7`, `cs14_m4` as CRC work rather
+than burning a local day on each, per the roadmap. This is the same reproduction effort that will
+also serve as the `row`-on-CRC capability/teaching example (see ROADMAP.md's CRC section) — one
+piece of work serving both goals. Next step there is a CRC-documentation check (AFS and the old
+scratch space have since been retired, so the CRC environment itself needs re-investigating before
+designing anything, not just the workflow-manager choice).

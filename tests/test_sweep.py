@@ -35,6 +35,39 @@ def test_statepoint_uses_post_rename_schema():
     json.dumps(sp)  # must be JSON-serializable
 
 
+def test_best_objective_unlogs_log_scaled_methods():
+    """Pins the 2026-09-30 fix (WEEKEND_RESULTS.md Finding 2): sse_actual is ln(SSE) for
+    log-scaled methods (currently only LOG_CONVENTIONAL / method 2), so the reported
+    best_objective must be exponentiated back to real SSE space -- otherwise it's a
+    negative log value, incomparable to the NLS reference or to other methods' SSEs.
+    """
+    import math
+    from types import SimpleNamespace
+
+    import pandas as pd
+
+    from emcal.GPBO_Classes_New import GPBOMethod, MethodName
+
+    def _fake_res(sse_actual_values):
+        return [SimpleNamespace(results_df=pd.DataFrame({"sse_actual": sse_actual_values}))]
+
+    # Method 1 (Conventional): not log-scaled, sse_actual is already real SSE.
+    method1 = GPBOMethod(MethodName(1))
+    assert method1.log_scaled is False
+    best1 = sweep._best_objective(_fake_res([0.5, 0.2, 0.8]), method1)
+    assert best1 == pytest.approx(0.2)
+
+    # Method 2 (Log Conventional): log-scaled, sse_actual is ln(SSE) and typically negative.
+    method2 = GPBOMethod(MethodName(2))
+    assert method2.log_scaled is True
+    log_sse_values = [math.log(0.5), math.log(0.2), math.log(0.8)]
+    best2 = sweep._best_objective(_fake_res(log_sse_values), method2)
+    # min(ln(x)) picks the same row as min(x) (log is monotonic) -- the fix only changes
+    # the REPORTED value, not which row is selected.
+    assert best2 == pytest.approx(0.2)
+    assert best2 > 0  # would be negative (ln(0.2) ~= -1.6) without the un-log fix
+
+
 def test_resume_skips_completed_jobs(tmp_path, monkeypatch):
     job_dir = tmp_path / sweep.job_dir_name(1, 1)
     job_dir.mkdir()
