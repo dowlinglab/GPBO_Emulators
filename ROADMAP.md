@@ -22,28 +22,34 @@ the record of how we got here.
   entirely signac-free: `ReproAnalysis` (multi-job aggregation), `ReproLS` (NLS benchmark),
   `ProjectContext` (directory-of-job-folders), `sweep.py` (parallel runner), `make_figures.py`,
   `repro_plotting.py`.
-- **Local validation done:** 74/77 configs complete; convergence figures for all 11 case studies;
-  6/11 reach the NLS optimum at a quarter of the paper's budget; CS2 (Müller) shows BO beating NLS
-  ~34x, reproducing a headline claim. See `WEEKEND_RESULTS.md`.
+- **Local validation done:** 74/77 configs complete; convergence figures re-rendered 2026-09-30 for
+  all 11 case studies; **7/11 now reach the NLS optimum at a quarter of the paper's budget** (up
+  from 6/11 — CS10's recovery during the 6h retry turned out to fix its number too, see
+  `WEEKEND_RESULTS.md`'s Update); CS2 (Müller) shows BO beating NLS ~34x, reproducing a headline
+  claim. Only CS14 remains clearly underconverged, missing exactly one method.
+- **CRC array-job submission built** (2026-09-30): `paper/array_task.py` + `crc/submit_sweep.sh`,
+  implementing the "plain UGE array jobs, not row" decision below. Verified locally end-to-end
+  (grid mapping, resume-skip, a real cs1_m1 run). **Not yet run on the actual CRC** — the script's
+  account-specific placeholders (group-storage path, repo location, conda env) still need to be
+  filled in once a CRC conda env exists; see `crc/README.md`.
+- **Environment notes for future sessions on this Mac:** scipy's PyPI wheel broke after a macOS
+  update (PROPACK extension `dlopen` failure) — fixed by reinstalling scipy/numpy from
+  conda-forge instead of PyPI. `git-lfs` was missing (this repo's pre-push hook requires it for
+  the LFS-tracked `.png` figures in history) — fixed via `brew install git-lfs && git lfs install`.
+  Neither is a code issue; both are one-time local machine setup.
 
 ## Immediate next steps (short, do these first)
 
-1. **Re-render the figures.** They are STALE — rendered from the 68-config state before the retry
-   recovered 6 more. CS2/CS3/CS10/CS14 will each gain methods.
-   ```bash
-   cd /Users/adowling/DowlingLab/GPBO_Emulators
-   PY=/Users/adowling/opt/anaconda3/envs/gpbo-dev/bin/python
-   $PY -m paper.make_figures --workspace _sweep_ws --out-dir figures
-   ```
-   Then refresh the validation table in `WEEKEND_RESULTS.md` (remember: method 2 is log-space in
-   `run_meta.best_objective`; exponentiate before comparing — see Finding 2 there).
-2. **The 3 remaining configs** — `cs10_m4`, `cs10_m7`, `cs14_m4` — timed out even at a 6 h cap.
-   These are the highest-dimensional problems (CS10 = 5 params, CS14 = 4). Recommend treating them
-   as CRC work rather than burning ~a day locally each. Sweep is resumable: re-running the sweep
-   command retries exactly these.
-3. **Two small fixes** in `paper/sweep.py` (both from `WEEKEND_RESULTS.md`): un-log (or label)
-   method 2 in `run_meta.best_objective`; and make the exit code 1 when any config times out (the
-   contract says it should, it returned 0).
+1. ~~Re-render the figures / refresh the validation table / the two sweep.py fixes.~~ **Done
+   2026-09-30** — see `WEEKEND_RESULTS.md`'s Update section (one of the two "fixes" turned out not
+   to be a real bug; see there for why).
+2. **Fill in `crc/submit_sweep.sh`'s account-specific placeholders** (group-storage path, repo
+   location, conda-env activation) once a CRC conda env with `emcal` + this repo installed exists,
+   then `qsub -t 25,28,53 crc/submit_sweep.sh` to pick up the 3 still-missing configs (`cs10_m4`,
+   `cs10_m7`, `cs14_m4`).
+3. **Decide on Experiment A** (one config — e.g. CS1 × method 7 — at full paper depth, 5 runs x 50
+   iters, retrain/reopt 25, ~1 day locally or on the CRC) — the roadmap's proposed "defensible bar"
+   for tagging `v0.1.0` without waiting for a full CRC sweep. See "Road to `emcal` v0.1.0" below.
 
 ## Investigation: what explains deviation from the published results?
 
