@@ -181,3 +181,7 @@ _sweep_ws/
 figures/
 figures_check/
 figures_*/
+
+# CRC array-job logs (artifacts, not tracked; the directory itself is kept via .gitkeep)
+crc/logs/*
+!crc/logs/.gitkeep
