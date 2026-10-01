@@ -86,53 +86,69 @@ Hypotheses, roughly by expected size of effect:
   archived Google-Drive results are available, compare our local run to the archived (CRC-produced)
   run at matched settings — same isolation without needing new cluster time.
 
-## CRC infrastructure — and the signac-flow problem
+## CRC infrastructure — decision: plain UGE array jobs, not `row` (resolved 2026-09-30)
 
-**Status of the old integration (inspected 2026-08-08):** it is bespoke and stale.
-- Scheduler is **SGE/UGE** (`#$ -pe smp`, `#$ -q long`, `qsub`) via **custom** signac-flow classes:
-  `GPBO_{rand,nonoise}/templates/{ndcrc_scheduler.py, ndcrc.py, crc.nd.sh}` — not a built-in
-  signac-flow environment, i.e. our own code to maintain.
+**Status of the old integration (inspected 2026-08-08):** bespoke and stale.
+- Scheduler was **SGE/UGE** (`#$ -pe smp`, `#$ -q long`, `qsub`) via **custom** signac-flow
+  classes: `GPBO_{rand,nonoise}/templates/{ndcrc_scheduler.py, ndcrc.py, crc.nd.sh}` — not a
+  built-in signac-flow environment, i.e. our own code to maintain.
 - `submit_job` hardcodes a **stale AFS path to a different user's conda env**
   (`/afs/crc.nd.edu/user/m/mcarlozo/.conda/envs/Toy_Problem_env`) and `module load rclone`.
-- **VERIFY FIRST:** whether the ND CRC still runs SGE/UGE or has migrated to SLURM. If it moved,
-  these templates are obsolete regardless of which workflow tool we choose.
 
 **signac-flow is no longer developed.** Building new infrastructure on it means depending on an
 unmaintained package for the paper's reproducibility story — bad for a package we're about to
-publish.
+publish. This part of the original reasoning still holds.
 
-**`row` is the successor to evaluate** (https://row.readthedocs.io/en/1.0.1/), verified 2026-08-08:
-- From the **Glotzer Group** (U. Michigan), explicitly *"a spiritual successor to signac-flow."*
-  Implemented in **Rust**; fast.
-- Concepts: **workspace**, **directories**, **actions** (user-defined shell commands), **values**
-  (directory metadata for filtering/grouping), **groups**, and a **workflow definition file**.
-- Submits to cluster schedulers, **tracks submission status to prevent duplicate work**, handles
-  CPU/GPU resources, and can auto-select the partition from job size/resources.
-- **Critically: it supports both arbitrary directories AND signac workspaces.**
-- **No documented signac-flow → row migration guide** — we'd write our own mapping.
+**`row` was the successor we set out to evaluate** (https://row.readthedocs.io/en/1.0.1/,
+explicitly *"a spiritual successor to signac-flow,"* from the same group as signac, written in
+Rust) — and it fit our reproduction layer unusually well on paper: `sweep.py` already writes a
+plain directory of job-folders (no signac), which maps directly onto row's "arbitrary directories
++ values" model, and `sweep.py --single CS METHOD` is already the per-config entry point a row
+action would invoke. The analysis layer (`ProjectContext` / `ReproAnalysis`) needs no changes
+either way.
 
-**Why row fits us unusually well.** Our reproduction layer is already signac-free: `sweep.py`
-writes a plain directory of job-folders (each with `signac_statepoint.json` + results), and
-`ProjectContext` reads exactly that. That maps directly onto row's "arbitrary directories +
-values" model. So we can likely **drop signac entirely** rather than port it:
+**Resolved 2026-09-30 — two facts that decide this, both checked directly rather than assumed:**
 
-| layer | now (local) | proposed (CRC) |
+1. **CRC still runs UGE, not SLURM** (confirmed against current docs, https://docs.crc.nd.edu/).
+   `qsub` / `#$ -q long` (15-day walltime, no core cap, 50 concurrent jobs/user, up to 2000 tasks
+   per array job) / `#$ -pe smp N` are all unchanged from the old templates above — the scheduler
+   itself was never the stale part, only the hardcoded AFS path and someone else's conda env were.
+2. **`row` does not support UGE.** Checked `row`'s own `DESIGN.md`
+   (https://github.com/glotzerlab/row/blob/trunk/DESIGN.md) directly: despite the pluggable
+   "generic scheduler interface," the only implementations that exist are **SLURM** and a
+   `none`/shell mode for direct local execution — no SGE/UGE backend. ND's CRC has no Slurm
+   partition of its own (CRC doc mentions of Slurm are about *external* XSEDE clusters like
+   Stampede-2, not this cluster).
+
+**Decision: use plain UGE array jobs** (`qsub -t 1-N`) calling `python -m paper.sweep --single CS
+METHOD` directly — the roadmap's own documented fallback, now adopted as the plan rather than a
+fallback. Considered and declined for now:
+- *Use row's shell/`none` mode anyway* — doesn't actually submit to the CRC's scheduler, so it
+  isn't really "row on the CRC"; a poor example of cluster workflow management for anyone reading
+  this as a reference.
+- *Contribute a UGE backend to row* — row's architecture would support it (pluggable scheduler
+  interface, open-source), and might be worth doing someday as its own project, but that's a
+  genuine engineering undertaking, not something to bundle into getting the reproduction running.
+
+Plain array jobs also need no new dependency, exactly match the cluster as it actually exists
+today, and are still a solid, standard pattern to show students — just not one that name-drops
+`row`.
+
+**Storage has also changed** (confirmed against https://docs.crc.nd.edu/, migrated off AFS to
+NetApp in **May 2025** — well before, not after, this investigation):
+
+| role | path | notes |
 |---|---|---|
-| define the parameter grid | `paper/sweep.py` config grid | row workflow definition file + directory values |
-| run one config | `python -m paper.sweep --single CS METHOD` | a row **action** invoking the same entry point |
-| parallelism / scheduling | local process pool | row → cluster scheduler |
-| resume / dedup | `BO_Results.gz` sentinel | row's submission tracking + the same sentinel |
-| analysis / figures | `ProjectContext` + `ReproAnalysis` | unchanged (already signac-free) |
+| home | `/users/netid` | 100GB quota, nightly snapshots (30-day retention) |
+| **group/project (use this for the sweep workspace)** | `/groups/PI_netid` | 5TB default, **compute-node accessible** |
+| long-term archive | `/bluefs/PI_netid`, `/goldfs/PI_netid` | **login-node only** — not reachable from running jobs, so not usable as a live workspace |
+| local scratch | `/tmp` | per-node, purged after 10 days — not shared across nodes |
 
-That's a genuinely small port: `sweep.py --single` is *already* the per-config entry point a row
-action needs, and the analysis layer needs no changes at all.
-
-**Open questions to resolve before committing to row:** its workflow-file format (the docs index
-didn't state TOML vs YAML); whether it supports the CRC's actual scheduler (SGE/UGE *or* SLURM);
-and whether it's installable on the CRC (Rust binary — check for a prebuilt binary or cargo/conda
-availability under CRC's module system). If row can't target the CRC's scheduler, the fallback is
-plain `qsub`/`sbatch` array jobs driven by our own script — still preferable to reviving
-signac-flow, since `sweep.py --single` is already the unit of work.
+The old Panasas `/scratch365` shared-scratch filesystem is gone in this model; there is no
+network-shared scratch anymore, only `/groups/...` (backed up, quota'd) or local `/tmp` (not
+shared). `/groups/PI_netid` is therefore the right home for a multi-node sweep workspace — need to
+confirm the exact PI_netid group-storage path and quota status for this project before writing the
+submission script.
 
 Reading the archived data does not require signac either (our own reader can parse the statepoint
 JSON), but note the archive itself is a signac workspace, so keep that in mind for the extraction
